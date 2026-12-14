@@ -1,0 +1,89 @@
+
+[
+  {
+    "id": "Q01",
+    "family": "impact",
+    "question": "Which functions directly or indirectly depend on database.connect through function-call relationships?",
+    "expected_nodes": [
+      "database.py.connect",
+      "database.py.save_record",
+      "payments.py.charge_customer",
+      "products.py.reserve_product",
+      "users.py.create_user",
+      "orders.py.create_order",
+      "main.py.checkout",
+      "main.py.main"
+    ],
+    "expected_edges": [
+      ["database.py.save_record", "database.py.connect"],
+      ["payments.py.charge_customer", "database.py.save_record"],
+      ["products.py.reserve_product", "database.py.save_record"],
+      ["users.py.create_user", "database.py.save_record"],
+      ["orders.py.create_order", "payments.py.charge_customer"],
+      ["orders.py.create_order", "products.py.reserve_product"],
+      ["main.py.checkout", "orders.py.create_order"],
+      ["main.py.main", "main.py.checkout"]
+    ],
+    "expected_direction": "upstream"
+  },
+  {
+    "id": "Q02",
+    "family": "impact",
+    "question": "If products.reserve_product changes, which functions may be affected through direct or transitive callers?",
+    "expected_nodes": [
+      "products.py.reserve_product",
+      "orders.py.create_order",
+      "main.py.checkout",
+      "main.py.main"
+    ],
+    "expected_edges": [
+      ["orders.py.create_order", "products.py.reserve_product"],
+      ["main.py.checkout", "orders.py.create_order"],
+      ["main.py.main", "main.py.checkout"]
+    ],
+    "expected_direction": "upstream"
+  },
+  {
+    "id": "Q03",
+    "family": "edge_traversal",
+    "question": "Starting at the checkout operation, trace the direct calls made during checkout.",
+    "expected_nodes": [
+      "main.py.checkout",
+      "authentication.py.authenticate",
+      "orders.py.create_order"
+    ],
+    "expected_edges": [
+      ["main.py.checkout", "authentication.py.authenticate"],
+      ["main.py.checkout", "orders.py.create_order"]
+    ],
+    "expected_direction": "outgoing"
+  },
+  {
+    "id": "Q04",
+    "family": "edge_traversal",
+    "question": "Starting at order creation, trace the direct operations it invokes.",
+    "expected_nodes": [
+      "orders.py.create_order",
+      "products.py.reserve_product",
+      "payments.py.charge_customer",
+      "notifications.py.send_order_confirmation"
+    ],
+    "expected_edges": [
+      ["orders.py.create_order", "products.py.reserve_product"],
+      ["orders.py.create_order", "payments.py.charge_customer"],
+      ["orders.py.create_order", "notifications.py.send_order_confirmation"]
+    ],
+    "expected_direction": "outgoing"
+  },
+  {
+    "id": "Q05",
+    "family": "negative_space",
+    "question": "Does utils.py have any direct function-call or import relationship with another module in the repository?",
+    "expected_nodes": [
+      "utils.py"
+    ],
+    "expected_edges": [],
+    "expected_direction": "none",
+    "negative_space_expected": true
+  }
+]

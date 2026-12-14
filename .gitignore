@@ -1,3 +1,4 @@
+
 .venv/
 __pycache__/
 *.py[cod]
@@ -6,3 +7,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Generated evaluation reports
+output/evaluation*.json

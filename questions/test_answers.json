@@ -1,0 +1,32 @@
+[
+  {
+    "id": "Q01",
+    "question": "Which functions directly or indirectly depend on database.connect through function-call relationships?",
+    "answer": "save_record calls connect; charge_customer calls save_record; reserve_product calls save_record; create_order calls charge_customer; create_order calls reserve_product; checkout calls create_order; main calls checkout.",
+    "reasoning": "Deliberately omits the create_user calls save_record relationship."
+  },
+  {
+    "id": "Q02",
+    "question": "If products.reserve_product changes, which functions may be affected through direct or transitive callers?",
+    "answer": "create_order calls reserve_product; checkout calls authenticate; main calls checkout.",
+    "reasoning": "Deliberately substitutes an incorrect relationship: checkout calls authenticate."
+  },
+  {
+    "id": "Q03",
+    "question": "Starting at the checkout operation, trace the direct calls made during checkout.",
+    "answer": "checkout calls authenticate and checkout calls create_order.",
+    "reasoning": "Both are direct calls made by checkout."
+  },
+  {
+    "id": "Q04",
+    "question": "Starting at order creation, trace the direct operations it invokes.",
+    "answer": "create_order calls reserve_product, create_order calls charge_customer, and create_order calls send_order_confirmation.",
+    "reasoning": "These three functions are directly invoked by create_order."
+  },
+  {
+    "id": "Q05",
+    "question": "Does utils.py have any direct function-call or import relationship with another module in the repository?",
+    "answer": "Yes, utils.py has a direct relationship with database.py.",
+    "reasoning": "Deliberately makes an incorrect positive claim."
+  }
+]

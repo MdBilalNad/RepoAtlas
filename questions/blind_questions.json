@@ -1,0 +1,27 @@
+[
+  {
+    "id": "Q01",
+    "family": "impact",
+    "question": "Which functions directly or indirectly depend on database.connect through function-call relationships?"
+  },
+  {
+    "id": "Q02",
+    "family": "impact",
+    "question": "If products.reserve_product changes, which functions may be affected through direct or transitive callers?"
+  },
+  {
+    "id": "Q03",
+    "family": "edge_traversal",
+    "question": "Starting at the checkout operation, trace the direct calls made during checkout."
+  },
+  {
+    "id": "Q04",
+    "family": "edge_traversal",
+    "question": "Starting at order creation, trace the direct operations it invokes."
+  },
+  {
+    "id": "Q05",
+    "family": "negative_space",
+    "question": "Does utils.py have any direct function-call or import relationship with another module in the repository?"
+  }
+]
