@@ -1,0 +1,122 @@
+{
+  "input_candidates": 19,
+  "after_deduplication": 12,
+  "near_duplicates_or_invalid": 7,
+  "selected_questions": 10,
+  "requested_limit": 10,
+  "unique_roots_selected": 10,
+  "family_counts": {
+    "impact": 4,
+    "edge_traversal": 5,
+    "negative_space": 1
+  },
+  "selected": [
+    {
+      "id": "G004",
+      "family": "impact",
+      "root": "database.py.connect",
+      "quality_score": 100,
+      "transitive": true
+    },
+    {
+      "id": "G027",
+      "family": "edge_traversal",
+      "root": "orders.py.create_order",
+      "quality_score": 100,
+      "transitive": true
+    },
+    {
+      "id": "G035",
+      "family": "negative_space",
+      "root": "utils.py.utils",
+      "quality_score": 55,
+      "transitive": false
+    },
+    {
+      "id": "G015",
+      "family": "impact",
+      "root": "products.py.get_product",
+      "quality_score": 100,
+      "transitive": true
+    },
+    {
+      "id": "G029",
+      "family": "edge_traversal",
+      "root": "payments.py.charge_customer",
+      "quality_score": 85,
+      "transitive": true
+    },
+    {
+      "id": "G009",
+      "family": "impact",
+      "root": "notifications.py.send_order_confirmation",
+      "quality_score": 95,
+      "transitive": true
+    },
+    {
+      "id": "G033",
+      "family": "edge_traversal",
+      "root": "users.py.create_user",
+      "quality_score": 85,
+      "transitive": true
+    },
+    {
+      "id": "G002",
+      "family": "impact",
+      "root": "authentication.py.authenticate",
+      "quality_score": 85,
+      "transitive": true
+    },
+    {
+      "id": "G022",
+      "family": "edge_traversal",
+      "root": "main.py.checkout",
+      "quality_score": 70,
+      "transitive": false
+    },
+    {
+      "id": "G021",
+      "family": "edge_traversal",
+      "root": "database.py.save_record",
+      "quality_score": 60,
+      "transitive": false
+    }
+  ],
+  "rejections": [
+    {
+      "id": "G026",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G027"
+    },
+    {
+      "id": "G003",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G004"
+    },
+    {
+      "id": "G014",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G015"
+    },
+    {
+      "id": "G008",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G009"
+    },
+    {
+      "id": "G028",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G029"
+    },
+    {
+      "id": "G032",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G033"
+    },
+    {
+      "id": "G001",
+      "reason": "near_duplicate_same_family_and_root",
+      "retained_id": "G002"
+    }
+  ]
+}

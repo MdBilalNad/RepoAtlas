@@ -1,0 +1,238 @@
+[
+  {
+    "id": "G001",
+    "family": "impact",
+    "question": "If authentication.py.authenticate changes, which functions call it directly?",
+    "expected_nodes": [
+      "authentication.py.authenticate",
+      "main.py.checkout"
+    ],
+    "expected_edges": [
+      "main.py.checkout -> authentication.py.authenticate"
+    ],
+    "direction": "upstream",
+    "negative_space_expected": false,
+    "region": "authentication.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "authentication.py.authenticate",
+        "main.py.checkout"
+      ],
+      "edges": [
+        "main.py.checkout -> authentication.py.authenticate"
+      ]
+    }
+  },
+  {
+    "id": "G021",
+    "family": "edge_traversal",
+    "question": "Starting at database.py.save_record, which functions does it call directly?",
+    "expected_nodes": [
+      "database.py.connect",
+      "database.py.save_record"
+    ],
+    "expected_edges": [
+      "database.py.save_record -> database.py.connect"
+    ],
+    "direction": "outgoing",
+    "negative_space_expected": false,
+    "region": "database.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "database.py.connect",
+        "database.py.save_record"
+      ],
+      "edges": [
+        "database.py.save_record -> database.py.connect"
+      ]
+    }
+  },
+  {
+    "id": "G034",
+    "family": "negative_space",
+    "question": "Does __init__.py.validation_repo have any direct function-call or import relationship with another module in the repository?",
+    "expected_nodes": [
+      "__init__.py.validation_repo"
+    ],
+    "expected_edges": [],
+    "direction": "none",
+    "negative_space_expected": true,
+    "region": "__init__.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "__init__.py.validation_repo"
+      ],
+      "edges": []
+    }
+  },
+  {
+    "id": "G007",
+    "family": "impact",
+    "question": "If main.py.checkout changes, which functions call it directly?",
+    "expected_nodes": [
+      "main.py.checkout",
+      "main.py.main"
+    ],
+    "expected_edges": [
+      "main.py.main -> main.py.checkout"
+    ],
+    "direction": "upstream",
+    "negative_space_expected": false,
+    "region": "main.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "main.py.checkout",
+        "main.py.main"
+      ],
+      "edges": [
+        "main.py.main -> main.py.checkout"
+      ]
+    }
+  },
+  {
+    "id": "G026",
+    "family": "edge_traversal",
+    "question": "Starting at orders.py.create_order, which functions does it call directly?",
+    "expected_nodes": [
+      "notifications.py.send_order_confirmation",
+      "orders.py.create_order",
+      "payments.py.charge_customer",
+      "products.py.reserve_product"
+    ],
+    "expected_edges": [
+      "orders.py.create_order -> notifications.py.send_order_confirmation",
+      "orders.py.create_order -> payments.py.charge_customer",
+      "orders.py.create_order -> products.py.reserve_product"
+    ],
+    "direction": "outgoing",
+    "negative_space_expected": false,
+    "region": "orders.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "notifications.py.send_order_confirmation",
+        "orders.py.create_order",
+        "payments.py.charge_customer",
+        "products.py.reserve_product"
+      ],
+      "edges": [
+        "orders.py.create_order -> notifications.py.send_order_confirmation",
+        "orders.py.create_order -> payments.py.charge_customer",
+        "orders.py.create_order -> products.py.reserve_product"
+      ]
+    }
+  },
+  {
+    "id": "G035",
+    "family": "negative_space",
+    "question": "Does utils.py.utils have any direct function-call or import relationship with another module in the repository?",
+    "expected_nodes": [
+      "utils.py.utils"
+    ],
+    "expected_edges": [],
+    "direction": "none",
+    "negative_space_expected": true,
+    "region": "utils.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "utils.py.utils"
+      ],
+      "edges": []
+    }
+  },
+  {
+    "id": "G008",
+    "family": "impact",
+    "question": "If notifications.py.send_order_confirmation changes, which functions call it directly?",
+    "expected_nodes": [
+      "notifications.py.send_order_confirmation",
+      "orders.py.create_order"
+    ],
+    "expected_edges": [
+      "orders.py.create_order -> notifications.py.send_order_confirmation"
+    ],
+    "direction": "upstream",
+    "negative_space_expected": false,
+    "region": "notifications.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "notifications.py.send_order_confirmation",
+        "orders.py.create_order"
+      ],
+      "edges": [
+        "orders.py.create_order -> notifications.py.send_order_confirmation"
+      ]
+    }
+  },
+  {
+    "id": "G028",
+    "family": "edge_traversal",
+    "question": "Starting at payments.py.charge_customer, which functions does it call directly?",
+    "expected_nodes": [
+      "database.py.save_record",
+      "payments.py.charge_customer"
+    ],
+    "expected_edges": [
+      "payments.py.charge_customer -> database.py.save_record"
+    ],
+    "direction": "outgoing",
+    "negative_space_expected": false,
+    "region": "payments.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "database.py.save_record",
+        "payments.py.charge_customer"
+      ],
+      "edges": [
+        "payments.py.charge_customer -> database.py.save_record"
+      ]
+    }
+  },
+  {
+    "id": "G014",
+    "family": "impact",
+    "question": "If products.py.get_product changes, which functions call it directly?",
+    "expected_nodes": [
+      "products.py.get_product",
+      "products.py.reserve_product"
+    ],
+    "expected_edges": [
+      "products.py.reserve_product -> products.py.get_product"
+    ],
+    "direction": "upstream",
+    "negative_space_expected": false,
+    "region": "products.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "products.py.get_product",
+        "products.py.reserve_product"
+      ],
+      "edges": [
+        "products.py.reserve_product -> products.py.get_product"
+      ]
+    }
+  },
+  {
+    "id": "G032",
+    "family": "edge_traversal",
+    "question": "Starting at users.py.create_user, which functions does it call directly?",
+    "expected_nodes": [
+      "database.py.save_record",
+      "users.py.create_user"
+    ],
+    "expected_edges": [
+      "users.py.create_user -> database.py.save_record"
+    ],
+    "direction": "outgoing",
+    "negative_space_expected": false,
+    "region": "users.py",
+    "evidence_subgraph": {
+      "nodes": [
+        "database.py.save_record",
+        "users.py.create_user"
+      ],
+      "edges": [
+        "users.py.create_user -> database.py.save_record"
+      ]
+    }
+  }
+]

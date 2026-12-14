@@ -1,0 +1,82 @@
+{
+  "total_candidates": 20,
+  "accepted_candidates": 19,
+  "rejected_candidates": 1,
+  "selected_questions": 10,
+  "family_counts": {
+    "impact": 5,
+    "edge_traversal": 4,
+    "negative_space": 1
+  },
+  "rejections": [
+    {
+      "id": "G034",
+      "question": "Does __init__.py.validation_repo have any direct function-call or import relationship with another module in the repository?",
+      "reasons": [
+        "trivial_root_module"
+      ]
+    }
+  ],
+  "selected_scores": [
+    {
+      "id": "G004",
+      "family": "impact",
+      "quality_score": 100,
+      "region": "database.py"
+    },
+    {
+      "id": "G027",
+      "family": "edge_traversal",
+      "quality_score": 100,
+      "region": "orders.py"
+    },
+    {
+      "id": "G035",
+      "family": "negative_space",
+      "quality_score": 55,
+      "region": "utils.py"
+    },
+    {
+      "id": "G015",
+      "family": "impact",
+      "quality_score": 100,
+      "region": "products.py"
+    },
+    {
+      "id": "G029",
+      "family": "edge_traversal",
+      "quality_score": 85,
+      "region": "payments.py"
+    },
+    {
+      "id": "G009",
+      "family": "impact",
+      "quality_score": 95,
+      "region": "notifications.py"
+    },
+    {
+      "id": "G033",
+      "family": "edge_traversal",
+      "quality_score": 85,
+      "region": "users.py"
+    },
+    {
+      "id": "G002",
+      "family": "impact",
+      "quality_score": 85,
+      "region": "authentication.py"
+    },
+    {
+      "id": "G022",
+      "family": "edge_traversal",
+      "quality_score": 70,
+      "region": "main.py"
+    },
+    {
+      "id": "G001",
+      "family": "impact",
+      "quality_score": 60,
+      "region": "authentication.py"
+    }
+  ]
+}
