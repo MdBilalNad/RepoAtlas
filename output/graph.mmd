@@ -1,0 +1,65 @@
+flowchart TD
+  d2755a9687f95868["module: validation_repo"]
+  dff7c60d73b811d3["module: authentication"]
+  b871d640abf68d3a["module: config"]
+  43e57a9cebd18370["module: database"]
+  44215562dbf7ad88["module: main"]
+  ea85ff6634e5ba47["module: notifications"]
+  ee1859780870b924["module: orders"]
+  9c73b4d3de6155c1["module: payments"]
+  a434f390b1a6a5c6["module: products"]
+  cd587747ef5382ba["module: users"]
+  c1bda792c1eb06b6["module: utils"]
+  794cd8c0477d5077["function: authenticate"]
+  b0e8d8f5766db337["function: connect"]
+  c3642dddbc880991["function: save_record"]
+  90aaafeb0a22b0b6["function: checkout"]
+  2154a8e4f373bf12["function: main"]
+  f564a387fe41174a["function: send_order_confirmation"]
+  c93643e272763bb2["function: send_payment_receipt"]
+  f26dd32a363466c3["function: create_order"]
+  d95297c0b1371e81["function: charge_customer"]
+  0727ca8ecea7dfba["function: get_product"]
+  a67d02b0cc2aba97["function: reserve_product"]
+  d1e0b25b5295cb85["function: create_user"]
+  413f3e5c99bc4b22["function: find_user"]
+  770a41af7bb29e24["function: normalize_email"]
+  d7056e58c230dce4["function: format_currency"]
+  dff7c60d73b811d3 -->|contains (A)| 794cd8c0477d5077
+  43e57a9cebd18370 -->|contains (A)| b0e8d8f5766db337
+  43e57a9cebd18370 -->|contains (A)| c3642dddbc880991
+  44215562dbf7ad88 -->|contains (A)| 90aaafeb0a22b0b6
+  44215562dbf7ad88 -->|contains (A)| 2154a8e4f373bf12
+  ea85ff6634e5ba47 -->|contains (A)| f564a387fe41174a
+  ea85ff6634e5ba47 -->|contains (A)| c93643e272763bb2
+  ee1859780870b924 -->|contains (A)| f26dd32a363466c3
+  9c73b4d3de6155c1 -->|contains (A)| d95297c0b1371e81
+  a434f390b1a6a5c6 -->|contains (A)| 0727ca8ecea7dfba
+  a434f390b1a6a5c6 -->|contains (A)| a67d02b0cc2aba97
+  cd587747ef5382ba -->|contains (A)| d1e0b25b5295cb85
+  cd587747ef5382ba -->|contains (A)| 413f3e5c99bc4b22
+  c1bda792c1eb06b6 -->|contains (A)| 770a41af7bb29e24
+  c1bda792c1eb06b6 -->|contains (A)| d7056e58c230dce4
+  dff7c60d73b811d3 -->|import (A)| cd587747ef5382ba
+  43e57a9cebd18370 -->|import (A)| b871d640abf68d3a
+  44215562dbf7ad88 -->|import (A)| dff7c60d73b811d3
+  44215562dbf7ad88 -->|import (A)| ee1859780870b924
+  ee1859780870b924 -->|import (A)| 9c73b4d3de6155c1
+  ee1859780870b924 -->|import (A)| a434f390b1a6a5c6
+  ee1859780870b924 -->|import (A)| ea85ff6634e5ba47
+  9c73b4d3de6155c1 -->|import (A)| b871d640abf68d3a
+  9c73b4d3de6155c1 -->|import (A)| 43e57a9cebd18370
+  a434f390b1a6a5c6 -->|import (A)| 43e57a9cebd18370
+  cd587747ef5382ba -->|import (A)| 43e57a9cebd18370
+  794cd8c0477d5077 -->|call (A)| 413f3e5c99bc4b22
+  c3642dddbc880991 -.->|call (B)| b0e8d8f5766db337
+  90aaafeb0a22b0b6 -->|call (A)| 794cd8c0477d5077
+  90aaafeb0a22b0b6 -->|call (A)| f26dd32a363466c3
+  2154a8e4f373bf12 -.->|call (B)| 90aaafeb0a22b0b6
+  f26dd32a363466c3 -->|call (A)| a67d02b0cc2aba97
+  f26dd32a363466c3 -->|call (A)| d95297c0b1371e81
+  f26dd32a363466c3 -->|call (A)| f564a387fe41174a
+  d95297c0b1371e81 -->|call (A)| c3642dddbc880991
+  a67d02b0cc2aba97 -.->|call (B)| 0727ca8ecea7dfba
+  a67d02b0cc2aba97 -->|call (A)| c3642dddbc880991
+  d1e0b25b5295cb85 -->|call (A)| c3642dddbc880991

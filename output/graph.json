@@ -1,0 +1,730 @@
+{
+  "nodes": [
+    {
+      "id": "d2755a9687f95868",
+      "kind": "module",
+      "name": "validation_repo",
+      "file_path": "__init__.py",
+      "start_line": 1,
+      "end_line": 1,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "dff7c60d73b811d3",
+      "kind": "module",
+      "name": "authentication",
+      "file_path": "authentication.py",
+      "start_line": 1,
+      "end_line": 8,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "b871d640abf68d3a",
+      "kind": "module",
+      "name": "config",
+      "file_path": "config.py",
+      "start_line": 1,
+      "end_line": 3,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "43e57a9cebd18370",
+      "kind": "module",
+      "name": "database",
+      "file_path": "database.py",
+      "start_line": 1,
+      "end_line": 9,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "44215562dbf7ad88",
+      "kind": "module",
+      "name": "main",
+      "file_path": "main.py",
+      "start_line": 1,
+      "end_line": 17,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "ea85ff6634e5ba47",
+      "kind": "module",
+      "name": "notifications",
+      "file_path": "notifications.py",
+      "start_line": 1,
+      "end_line": 6,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "ee1859780870b924",
+      "kind": "module",
+      "name": "orders",
+      "file_path": "orders.py",
+      "start_line": 1,
+      "end_line": 15,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "9c73b4d3de6155c1",
+      "kind": "module",
+      "name": "payments",
+      "file_path": "payments.py",
+      "start_line": 1,
+      "end_line": 12,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "a434f390b1a6a5c6",
+      "kind": "module",
+      "name": "products",
+      "file_path": "products.py",
+      "start_line": 1,
+      "end_line": 12,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "cd587747ef5382ba",
+      "kind": "module",
+      "name": "users",
+      "file_path": "users.py",
+      "start_line": 1,
+      "end_line": 10,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "c1bda792c1eb06b6",
+      "kind": "module",
+      "name": "utils",
+      "file_path": "utils.py",
+      "start_line": 1,
+      "end_line": 6,
+      "language": "python",
+      "visibility": "unknown"
+    },
+    {
+      "id": "794cd8c0477d5077",
+      "kind": "function",
+      "name": "authenticate",
+      "file_path": "authentication.py",
+      "start_line": 3,
+      "end_line": 7,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "b0e8d8f5766db337",
+      "kind": "function",
+      "name": "connect",
+      "file_path": "database.py",
+      "start_line": 3,
+      "end_line": 4,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "c3642dddbc880991",
+      "kind": "function",
+      "name": "save_record",
+      "file_path": "database.py",
+      "start_line": 6,
+      "end_line": 8,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "90aaafeb0a22b0b6",
+      "kind": "function",
+      "name": "checkout",
+      "file_path": "main.py",
+      "start_line": 4,
+      "end_line": 10,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "2154a8e4f373bf12",
+      "kind": "function",
+      "name": "main",
+      "file_path": "main.py",
+      "start_line": 12,
+      "end_line": 13,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "f564a387fe41174a",
+      "kind": "function",
+      "name": "send_order_confirmation",
+      "file_path": "notifications.py",
+      "start_line": 1,
+      "end_line": 2,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "c93643e272763bb2",
+      "kind": "function",
+      "name": "send_payment_receipt",
+      "file_path": "notifications.py",
+      "start_line": 4,
+      "end_line": 5,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "f26dd32a363466c3",
+      "kind": "function",
+      "name": "create_order",
+      "file_path": "orders.py",
+      "start_line": 5,
+      "end_line": 14,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "d95297c0b1371e81",
+      "kind": "function",
+      "name": "charge_customer",
+      "file_path": "payments.py",
+      "start_line": 4,
+      "end_line": 11,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "0727ca8ecea7dfba",
+      "kind": "function",
+      "name": "get_product",
+      "file_path": "products.py",
+      "start_line": 3,
+      "end_line": 4,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "a67d02b0cc2aba97",
+      "kind": "function",
+      "name": "reserve_product",
+      "file_path": "products.py",
+      "start_line": 6,
+      "end_line": 11,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "d1e0b25b5295cb85",
+      "kind": "function",
+      "name": "create_user",
+      "file_path": "users.py",
+      "start_line": 3,
+      "end_line": 6,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "413f3e5c99bc4b22",
+      "kind": "function",
+      "name": "find_user",
+      "file_path": "users.py",
+      "start_line": 8,
+      "end_line": 9,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "770a41af7bb29e24",
+      "kind": "function",
+      "name": "normalize_email",
+      "file_path": "utils.py",
+      "start_line": 1,
+      "end_line": 2,
+      "language": "python",
+      "visibility": "public"
+    },
+    {
+      "id": "d7056e58c230dce4",
+      "kind": "function",
+      "name": "format_currency",
+      "file_path": "utils.py",
+      "start_line": 4,
+      "end_line": 5,
+      "language": "python",
+      "visibility": "public"
+    }
+  ],
+  "edges": [
+    {
+      "id": "cba97da634d4eb33",
+      "source": "dff7c60d73b811d3",
+      "target": "794cd8c0477d5077",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "authentication.py",
+        "start_line": 3,
+        "end_line": 7
+      }
+    },
+    {
+      "id": "5d69359f9d7a60c5",
+      "source": "43e57a9cebd18370",
+      "target": "b0e8d8f5766db337",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "database.py",
+        "start_line": 3,
+        "end_line": 4
+      }
+    },
+    {
+      "id": "f3306493d80878fd",
+      "source": "43e57a9cebd18370",
+      "target": "c3642dddbc880991",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "database.py",
+        "start_line": 6,
+        "end_line": 8
+      }
+    },
+    {
+      "id": "39c5385da92a3db0",
+      "source": "44215562dbf7ad88",
+      "target": "90aaafeb0a22b0b6",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 4,
+        "end_line": 10
+      }
+    },
+    {
+      "id": "0e973b4c3214db37",
+      "source": "44215562dbf7ad88",
+      "target": "2154a8e4f373bf12",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 12,
+        "end_line": 13
+      }
+    },
+    {
+      "id": "4023e32e763da97e",
+      "source": "ea85ff6634e5ba47",
+      "target": "f564a387fe41174a",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "notifications.py",
+        "start_line": 1,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "2db47d894f13fe85",
+      "source": "ea85ff6634e5ba47",
+      "target": "c93643e272763bb2",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "notifications.py",
+        "start_line": 4,
+        "end_line": 5
+      }
+    },
+    {
+      "id": "cc3feedce76b1923",
+      "source": "ee1859780870b924",
+      "target": "f26dd32a363466c3",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 5,
+        "end_line": 14
+      }
+    },
+    {
+      "id": "6a7a33f69ee2cc24",
+      "source": "9c73b4d3de6155c1",
+      "target": "d95297c0b1371e81",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "payments.py",
+        "start_line": 4,
+        "end_line": 11
+      }
+    },
+    {
+      "id": "b945c920bb90152f",
+      "source": "a434f390b1a6a5c6",
+      "target": "0727ca8ecea7dfba",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "products.py",
+        "start_line": 3,
+        "end_line": 4
+      }
+    },
+    {
+      "id": "8e5a4f94226266f1",
+      "source": "a434f390b1a6a5c6",
+      "target": "a67d02b0cc2aba97",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "products.py",
+        "start_line": 6,
+        "end_line": 11
+      }
+    },
+    {
+      "id": "974444fc6db776fa",
+      "source": "cd587747ef5382ba",
+      "target": "d1e0b25b5295cb85",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "users.py",
+        "start_line": 3,
+        "end_line": 6
+      }
+    },
+    {
+      "id": "817c89713ed881a8",
+      "source": "cd587747ef5382ba",
+      "target": "413f3e5c99bc4b22",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "users.py",
+        "start_line": 8,
+        "end_line": 9
+      }
+    },
+    {
+      "id": "156b3de1caad61cf",
+      "source": "c1bda792c1eb06b6",
+      "target": "770a41af7bb29e24",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "utils.py",
+        "start_line": 1,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "64cbc51a1c7ea16b",
+      "source": "c1bda792c1eb06b6",
+      "target": "d7056e58c230dce4",
+      "kind": "contains",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "utils.py",
+        "start_line": 4,
+        "end_line": 5
+      }
+    },
+    {
+      "id": "bc3fd3ca09343a99",
+      "source": "dff7c60d73b811d3",
+      "target": "cd587747ef5382ba",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "authentication.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "655101f7fc8b06f6",
+      "source": "43e57a9cebd18370",
+      "target": "b871d640abf68d3a",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "database.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "02df085f5182c8e6",
+      "source": "44215562dbf7ad88",
+      "target": "dff7c60d73b811d3",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "031a72d4f949a813",
+      "source": "44215562dbf7ad88",
+      "target": "ee1859780870b924",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 2,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "0e246d1066cc872b",
+      "source": "ee1859780870b924",
+      "target": "9c73b4d3de6155c1",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "45e9e5f279e418ca",
+      "source": "ee1859780870b924",
+      "target": "a434f390b1a6a5c6",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 2,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "5ebbaaab18922011",
+      "source": "ee1859780870b924",
+      "target": "ea85ff6634e5ba47",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 3,
+        "end_line": 3
+      }
+    },
+    {
+      "id": "a8acbebf6226198f",
+      "source": "9c73b4d3de6155c1",
+      "target": "b871d640abf68d3a",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "payments.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "70f7241f356c153e",
+      "source": "9c73b4d3de6155c1",
+      "target": "43e57a9cebd18370",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "payments.py",
+        "start_line": 2,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "329230deca186527",
+      "source": "a434f390b1a6a5c6",
+      "target": "43e57a9cebd18370",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "products.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "fab8cbd06d3ece1d",
+      "source": "cd587747ef5382ba",
+      "target": "43e57a9cebd18370",
+      "kind": "import",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "users.py",
+        "start_line": 1,
+        "end_line": 1
+      }
+    },
+    {
+      "id": "13350cb5c293ef25",
+      "source": "794cd8c0477d5077",
+      "target": "413f3e5c99bc4b22",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "authentication.py",
+        "start_line": 4,
+        "end_line": 4
+      }
+    },
+    {
+      "id": "0e0d3c8da13cd29d",
+      "source": "c3642dddbc880991",
+      "target": "b0e8d8f5766db337",
+      "kind": "call",
+      "confidence_tier": "B",
+      "source_span": {
+        "file_path": "database.py",
+        "start_line": 7,
+        "end_line": 7
+      }
+    },
+    {
+      "id": "569fce29cc4e12b9",
+      "source": "90aaafeb0a22b0b6",
+      "target": "794cd8c0477d5077",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 5,
+        "end_line": 5
+      }
+    },
+    {
+      "id": "b8edcee6682c2fc2",
+      "source": "90aaafeb0a22b0b6",
+      "target": "f26dd32a363466c3",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 10,
+        "end_line": 10
+      }
+    },
+    {
+      "id": "6e097cee37fd679f",
+      "source": "2154a8e4f373bf12",
+      "target": "90aaafeb0a22b0b6",
+      "kind": "call",
+      "confidence_tier": "B",
+      "source_span": {
+        "file_path": "main.py",
+        "start_line": 13,
+        "end_line": 13
+      }
+    },
+    {
+      "id": "012654efa1e6b1e3",
+      "source": "f26dd32a363466c3",
+      "target": "a67d02b0cc2aba97",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 6,
+        "end_line": 6
+      }
+    },
+    {
+      "id": "60cefee4514110e5",
+      "source": "f26dd32a363466c3",
+      "target": "d95297c0b1371e81",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 11,
+        "end_line": 11
+      }
+    },
+    {
+      "id": "0cb4b7ca609a4061",
+      "source": "f26dd32a363466c3",
+      "target": "f564a387fe41174a",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "orders.py",
+        "start_line": 12,
+        "end_line": 12
+      }
+    },
+    {
+      "id": "24d85f013a425347",
+      "source": "d95297c0b1371e81",
+      "target": "c3642dddbc880991",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "payments.py",
+        "start_line": 10,
+        "end_line": 10
+      }
+    },
+    {
+      "id": "15d351ed9232a393",
+      "source": "a67d02b0cc2aba97",
+      "target": "0727ca8ecea7dfba",
+      "kind": "call",
+      "confidence_tier": "B",
+      "source_span": {
+        "file_path": "products.py",
+        "start_line": 7,
+        "end_line": 7
+      }
+    },
+    {
+      "id": "ce78a223f2d8375d",
+      "source": "a67d02b0cc2aba97",
+      "target": "c3642dddbc880991",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "products.py",
+        "start_line": 9,
+        "end_line": 9
+      }
+    },
+    {
+      "id": "f5920e566af518e7",
+      "source": "d1e0b25b5295cb85",
+      "target": "c3642dddbc880991",
+      "kind": "call",
+      "confidence_tier": "A",
+      "source_span": {
+        "file_path": "users.py",
+        "start_line": 5,
+        "end_line": 5
+      }
+    }
+  ],
+  "repo_metadata": {
+    "name": "validation_repo",
+    "commit_sha": null,
+    "languages": [
+      "python"
+    ],
+    "extracted_at": "2026-12-14T06:42:10.878318+00:00"
+  }
+}
