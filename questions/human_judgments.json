@@ -1,0 +1,28 @@
+
+[
+  {
+    "id": "Q01",
+    "human_label": "unanswered",
+    "human_reason": "The participant could not identify the dependency chain."
+  },
+  {
+    "id": "Q02",
+    "human_label": "partially_correct",
+    "human_reason": "Identified the product area but did not identify the affected caller functions."
+  },
+  {
+    "id": "Q03",
+    "human_label": "unanswered",
+    "human_reason": "The participant could not identify the direct calls."
+  },
+  {
+    "id": "Q04",
+    "human_label": "unanswered",
+    "human_reason": "The participant could not identify the direct operations."
+  },
+  {
+    "id": "Q05",
+    "human_label": "incorrect",
+    "human_reason": "Claimed a relationship exists, but the validation graph contains no direct call or import relationship for utils.py."
+  }
+]

@@ -10,3 +10,5 @@ __pycache__/
 
 # Generated evaluation reports
 output/evaluation*.json
+# Generated comparison reports
+output/human_comparison.json
