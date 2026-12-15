@@ -1,0 +1,13 @@
+
+{
+  "buildAptPackages": [
+    "...",
+    "git"
+  ],
+  "deploy": {
+    "aptPackages": [
+      "...",
+      "git"
+    ]
+  }
+}
