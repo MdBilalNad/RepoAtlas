@@ -15,18 +15,12 @@ DEFAULT_REPORT = ROOT / "output" / "evaluation.json"
 NODE_WEIGHT = 0.40
 EDGE_WEIGHT = 0.60
 
+CALL_EDGE_KINDS = {"call", "calls"}
+
 RELATION_PATTERN = re.compile(
-    r"\s*(?:"
-    r"calls?\s+into|"
-    r"calls?|"
-    r"invokes?|"
-    r"uses?|"
-    r"depends\s+on|"
-    r"has\s+a\s+dependency\s+on|"
-    r"->|"
-    r"→"
-    r")\s*",
-    re.IGNORECASE
+    r"\s*(?:calls?\s+into|calls?|invokes?|uses?|depends\s+on|"
+    r"has\s+a\s+dependency\s+on|imports?|contains?|->|→)\s*",
+    re.IGNORECASE,
 )
 
 
@@ -35,24 +29,27 @@ def load_json(path):
         return json.load(file)
 
 
+def label_for_node(node):
+    if node["kind"] == "module":
+        return node["file_path"]
+    return f"{node['file_path']}.{node['name']}"
+
+
 def build_symbol_index(graph):
     nodes_by_label = {}
     aliases = {}
 
     for node in graph["nodes"]:
-        file_path = node["file_path"]
-
-        if node["kind"] == "module":
-            label = file_path
-        else:
-            label = f"{file_path}.{node['name']}"
-
+        label = label_for_node(node)
         nodes_by_label[label] = node
 
         aliases.setdefault(label, set()).add(label)
 
         if node["kind"] != "module":
             aliases.setdefault(node["name"], set()).add(label)
+
+        if node["kind"] == "module":
+            aliases.setdefault(node["file_path"], set()).add(label)
 
     unique_aliases = {
         alias: next(iter(labels))
@@ -94,15 +91,11 @@ def find_symbol_occurrences(text, aliases):
                 "start": match.start(),
                 "end": match.end(),
                 "label": label,
-                "length": match.end() - match.start()
+                "length": match.end() - match.start(),
             })
 
-    # Prefer the longest alias when aliases overlap.
     occurrences.sort(
-        key=lambda item: (
-            item["start"],
-            -item["length"]
-        )
+        key=lambda item: (item["start"], -item["length"])
     )
 
     filtered = []
@@ -121,19 +114,15 @@ def find_symbol_occurrences(text, aliases):
 
 
 def find_mentioned_edges(text, aliases):
-    mentioned_edges = set()
+    mentioned = set()
 
-    # Do not split on periods: Python labels contain periods.
     sentences = re.split(
         r"(?<=[.!?])\s+|[;\n]+",
-        text
+        text,
     )
 
     for sentence in sentences:
-        occurrences = find_symbol_occurrences(
-            sentence,
-            aliases
-        )
+        occurrences = find_symbol_occurrences(sentence, aliases)
 
         for index in range(len(occurrences) - 1):
             source = occurrences[index]
@@ -145,38 +134,49 @@ def find_mentioned_edges(text, aliases):
             connector = sentence[source["end"]:target["start"]]
 
             if RELATION_PATTERN.fullmatch(connector):
-                mentioned_edges.add((
-                    source["label"],
-                    target["label"]
-                ))
+                mentioned.add((source["label"], target["label"]))
 
-    return mentioned_edges
+    return mentioned
+
+
+def build_graph_edges(graph):
+    labels = {
+        node["id"]: label_for_node(node)
+        for node in graph["nodes"]
+    }
+
+    result = set()
+
+    for edge in graph["edges"]:
+        source = labels.get(edge.get("source"))
+        target = labels.get(edge.get("target"))
+
+        if source and target:
+            result.add((source, target))
+
+    return result
 
 
 def build_graph_call_edges(graph):
-    node_labels = {}
+    """Backward-compatible helper returning only function call edges."""
+    labels = {
+        node["id"]: label_for_node(node)
+        for node in graph["nodes"]
+    }
 
-    for node in graph["nodes"]:
-        if node["kind"] == "module":
-            label = node["file_path"]
-        else:
-            label = f"{node['file_path']}.{node['name']}"
-
-        node_labels[node["id"]] = label
-
-    graph_edges = set()
+    result = set()
 
     for edge in graph["edges"]:
-        if edge["kind"] not in {"call", "calls"}:
+        if edge.get("kind", "").lower() not in CALL_EDGE_KINDS:
             continue
 
-        source = node_labels.get(edge["source"])
-        target = node_labels.get(edge["target"])
+        source = labels.get(edge.get("source"))
+        target = labels.get(edge.get("target"))
 
         if source and target:
-            graph_edges.add((source, target))
+            result.add((source, target))
 
-    return graph_edges
+    return result
 
 
 def calculate_metrics(expected, mentioned):
@@ -205,24 +205,75 @@ def calculate_metrics(expected, mentioned):
         "f1": round(f1, 3),
         "matched": sorted(true_positive),
         "missing": sorted(false_negative),
-        "extra": sorted(false_positive)
+        "extra": sorted(false_positive),
+    }
+
+
+def evaluate_node_list(question, answer_text, aliases):
+    expected_nodes = set(question.get("expected_nodes", []))
+
+    root = question.get("root_label")
+
+    if root:
+        expected_nodes.discard(root)
+
+    mentioned_nodes = find_mentioned_symbols(
+        answer_text,
+        aliases,
+    )
+
+    if root:
+        mentioned_nodes.discard(root)
+
+    metrics = calculate_metrics(
+        expected_nodes,
+        mentioned_nodes,
+    )
+
+    score = round(metrics["f1"] * 100, 1)
+
+    return {
+        "id": question["id"],
+        "family": question["family"],
+        "question_type": question.get("question_type"),
+        "score_percent": score,
+        "node_score_percent": score,
+        "matched_nodes": metrics["matched"],
+        "missing_nodes": metrics["missing"],
+        "extra_nodes": metrics["extra"],
+        "status": "scored",
     }
 
 
 def get_traversal_root(question):
-    edges = question["expected_edges"]
+    edges = question.get("expected_edges", [])
 
     if not edges:
-        return None
+        return question.get("root_label")
 
-    if question["expected_direction"] == "outgoing":
-        sources = {source for source, _ in edges}
+    direction = question.get(
+        "expected_direction",
+        question.get("direction", "none"),
+    )
+
+    if direction == "outgoing":
+        sources = {
+            edge[0] if isinstance(edge, (list, tuple))
+            else edge.split(" -> ", 1)[0]
+            for edge in edges
+        }
+
         return next(iter(sources)) if len(sources) == 1 else None
 
-    if question["expected_direction"] == "upstream":
-        return edges[0][1]
+    if direction == "upstream":
+        first = edges[0]
 
-    return None
+        if isinstance(first, (list, tuple)):
+            return first[1]
+
+        return first.split(" -> ", 1)[1]
+
+    return question.get("root_label")
 
 
 def evaluate_negative_space(graph, question, answer_text):
@@ -241,10 +292,12 @@ def evaluate_negative_space(graph, question, answer_text):
 
     relevant_edges = [
         edge for edge in graph["edges"]
-        if edge["kind"] in {"call", "calls", "import", "imports"}
+        if edge.get("kind", "").lower() in {
+            "call", "calls", "import", "imports"
+        }
         and (
-            edge["source"] in target_nodes
-            or edge["target"] in target_nodes
+            edge.get("source") in target_nodes
+            or edge.get("target") in target_nodes
         )
     ]
 
@@ -255,7 +308,7 @@ def evaluate_negative_space(graph, question, answer_text):
             r"\b(no|not|none|neither|doesn't|don't|isn't|aren't|"
             r"cannot|can't|without)\b",
             answer_text,
-            re.IGNORECASE
+            re.IGNORECASE,
         )
     )
 
@@ -263,7 +316,7 @@ def evaluate_negative_space(graph, question, answer_text):
         re.search(
             r"\b(is|are|has|have|calls?|imports?|uses?|connected)\b",
             answer_text,
-            re.IGNORECASE
+            re.IGNORECASE,
         )
     )
 
@@ -284,17 +337,14 @@ def evaluate_negative_space(graph, question, answer_text):
     return {
         "id": question["id"],
         "family": question["family"],
-        "negative_claim_detected": negative_claim,
-        "positive_claim_detected": positive_claim,
-        "graph_relationship_found": graph_has_relationship,
         "score_percent": 100.0 if passed else 0.0,
-        "status": "pass" if passed else "review"
+        "status": "pass" if passed else "review",
     }
 
 
 def evaluate(graph, questions, answers):
     nodes_by_label, aliases = build_symbol_index(graph)
-    graph_call_edges = build_graph_call_edges(graph)
+    graph_edges = build_graph_edges(graph)
 
     answers_by_id = {
         answer["id"]: answer
@@ -314,15 +364,26 @@ def evaluate(graph, questions, answers):
                 f"Missing answer for question {question_id}"
             )
 
-        answer_data = answers_by_id[question_id]
-        answer_text = answer_data.get("answer", "").strip()
+        answer_text = answers_by_id[question_id].get(
+            "answer", ""
+        ).strip()
 
         if question["family"] == "negative_space":
             results.append(
                 evaluate_negative_space(
                     graph,
                     question,
-                    answer_text
+                    answer_text,
+                )
+            )
+            continue
+
+        if question.get("answer_mode") == "node_list":
+            results.append(
+                evaluate_node_list(
+                    question,
+                    answer_text,
+                    aliases,
                 )
             )
             continue
@@ -340,42 +401,34 @@ def evaluate(graph, questions, answers):
 
         mentioned_nodes = find_mentioned_symbols(
             answer_text,
-            aliases
+            aliases,
         )
         mentioned_nodes.discard(root)
 
         node_metrics = calculate_metrics(
             expected_nodes,
-            mentioned_nodes
+            mentioned_nodes,
         )
 
         expected_edges = {
             tuple(edge) for edge in question["expected_edges"]
         }
 
-        for source, target in expected_edges:
-            if source not in nodes_by_label or target not in nodes_by_label:
-                raise ValueError(
-                    f"{question_id}: Invalid expected edge: "
-                    f"{source} -> {target}"
-                )
-
         mentioned_edges = find_mentioned_edges(
             answer_text,
-            aliases
+            aliases,
         )
 
         edge_metrics = calculate_metrics(
             expected_edges,
-            mentioned_edges
+            mentioned_edges,
         )
 
-        extra_valid_graph_edges = (
-            set(edge_metrics["extra"]) & graph_call_edges
+        extra_valid_edges = (
+            set(edge_metrics["extra"]) & graph_edges
         )
-
         fabricated_edges = (
-            set(edge_metrics["extra"]) - graph_call_edges
+            set(edge_metrics["extra"]) - graph_edges
         )
 
         final_score = (
@@ -386,6 +439,7 @@ def evaluate(graph, questions, answers):
         results.append({
             "id": question_id,
             "family": question["family"],
+            "question_type": question.get("question_type"),
             "score_percent": round(final_score, 1),
             "node_score_percent": round(
                 node_metrics["f1"] * 100, 1
@@ -406,29 +460,27 @@ def evaluate(graph, questions, answers):
                 list(edge) for edge in edge_metrics["extra"]
             ],
             "extra_valid_graph_edges": [
-                list(edge)
-                for edge in sorted(extra_valid_graph_edges)
+                list(edge) for edge in sorted(extra_valid_edges)
             ],
             "fabricated_edges": [
-                list(edge)
-                for edge in sorted(fabricated_edges)
+                list(edge) for edge in sorted(fabricated_edges)
             ],
-            "status": "scored"
+            "status": "scored",
         })
 
-    average_score = (
+    average = (
         round(
-            sum(result["score_percent"] for result in results)
+            sum(item["score_percent"] for item in results)
             / len(results),
-            1
+            1,
         )
         if results else 0.0
     )
 
     return {
         "total_questions": len(results),
-        "average_score_percent": average_score,
-        "results": results
+        "average_score_percent": average,
+        "results": results,
     }
 
 
@@ -452,7 +504,7 @@ def main():
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(args.output, "w", encoding="utf-8") as file:
+    with args.output.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2, ensure_ascii=False)
 
     print("\nREPOATLAS EVALUATION")
@@ -464,14 +516,6 @@ def main():
             f"{result['score_percent']:.1f}% | "
             f"{result['status']}"
         )
-
-        if "node_score_percent" in result:
-            print(f"  Nodes: {result['node_score_percent']}%")
-            print(f"  Edges: {result['edge_score_percent']}%")
-            print("  Missing nodes:", result["missing_nodes"])
-            print("  Missing edges:", result["missing_edges"])
-            print("  Extra valid edges:", result["extra_valid_graph_edges"])
-            print("  Fabricated edges:", result["fabricated_edges"])
 
     print("=" * 45)
     print(f"Average score: {report['average_score_percent']}%")

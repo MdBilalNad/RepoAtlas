@@ -4,163 +4,364 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RepoAtlas | Repository Intelligence</title>
+    <meta name="theme-color" content="#101713">
+    <title>RepoAtlas | Repository Learning Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<div class="app-shell">
 
-<header class="topbar">
-    <div class="brand">
-        <div class="brand-mark">R</div>
-        <div>
-            <h1>RepoAtlas</h1>
-            <p>Repository Intelligence System</p>
-        </div>
-    </div>
+    <aside class="sidebar">
+        <a class="brand" href="#" data-page-link="dashboard">
+            <span class="brand-mark">R</span>
+            <span>
+                <strong>RepoAtlas</strong>
+                <small>Repository Learning</small>
+            </span>
+        </a>
 
-    <div class="header-right">
-        <span class="status-dot"></span>
-        <span>Backend Connected</span>
-    </div>
-</header>
-
-<main class="container">
-
-    <section class="welcome">
-        <div>
-            <p class="eyebrow">REPOSITORY INTELLIGENCE</p>
-            <h2>Explore your codebase.</h2>
-            <p class="subtitle">
-                Inspect dependencies, understand relationships,
-                and correct your repository graph.
-            </p>
-        </div>
-        <button id="refreshBtn" class="secondary-button">
-            Refresh
-        </button>
-    </section>
-
-    <section class="stats">
-        <article class="stat-card">
-            <p>Total Nodes</p>
-            <h3 id="nodeCount">--</h3>
-        </article>
-
-        <article class="stat-card">
-            <p>Total Relationships</p>
-            <h3 id="edgeCount">--</h3>
-        </article>
-
-        <article class="stat-card">
-            <p>Questions</p>
-            <h3 id="questionCount">--</h3>
-        </article>
-
-        <article class="stat-card">
-            <p>Corrections</p>
-            <h3 id="correctionCount">0</h3>
-        </article>
-    </section>
-
-    <section class="workspace">
-
-        <div class="graph-section panel">
-
-            <div class="panel-header">
-                <div>
-                    <h3>Dependency Graph</h3>
-                    <p>Interactive repository structure</p>
-                </div>
-                <span class="tag">LIVE GRAPH</span>
-            </div>
-
-            <div class="graph-toolbar">
-                <input
-                    type="search"
-                    id="searchInput"
-                    placeholder="Search modules or functions..."
-                >
-
-                <select id="edgeFilter">
-                    <option value="all">All relationships</option>
-                    <option value="call">Function calls</option>
-                    <option value="import">Imports</option>
-                    <option value="contains">Contains</option>
-                </select>
-
-                <button id="zoomIn" class="small-button">+</button>
-                <button id="zoomOut" class="small-button">−</button>
-                <button id="resetZoom" class="small-button">Reset</button>
-            </div>
-
-            <div class="legend">
-                <span><i class="legend-dot module-dot"></i> Module</span>
-                <span><i class="legend-dot function-dot"></i> Function</span>
-                <span><i class="legend-line call-line"></i> Call</span>
-                <span><i class="legend-line import-line"></i> Import</span>
-                <span><i class="legend-line contains-line"></i> Contains</span>
-            </div>
-
-            <div id="graphViewport">
-                <svg id="graphSvg" xmlns="http://www.w3.org/2000/svg">
-                    <g id="graphContent"></g>
-                </svg>
-                <div id="graphMessage">Loading repository graph...</div>
-            </div>
-        </div>
-
-        <aside class="details-section panel">
-            <div class="panel-header">
-                <div>
-                    <h3>Inspector</h3>
-                    <p>Selected graph element</p>
-                </div>
-            </div>
-
-            <div id="detailsContent" class="details-content">
-                <div class="empty-state">
-                    <div class="empty-icon">⌕</div>
-                    <h4>Nothing selected</h4>
-                    <p>Select a node or relationship to inspect its details.</p>
-                </div>
-            </div>
-        </aside>
-
-    </section>
-
-    <section class="panel questions-panel">
-        <div class="panel-header">
-            <div>
-                <h3>Question Bank</h3>
-                <p>Repository comprehension assessment</p>
-            </div>
-            <span class="tag">GENERATED</span>
-        </div>
-        <div id="questionList">Loading questions...</div>
-    </section>
-
-    <section class="panel history-panel">
-        <div class="panel-header">
-            <div>
-                <h3>Correction History</h3>
-                <p>Developer graph modifications</p>
-            </div>
-            <button id="undoBtn" class="secondary-button">
-                Undo Last
+        <div class="sidebar-label">WORKSPACE</div>
+        <nav class="navigation">
+            <button class="nav-item active" data-page="dashboard">
+                <span class="nav-icon">⌂</span> Dashboard
             </button>
+            <button class="nav-item" data-page="explorer">
+                <span class="nav-icon">▤</span> Code Explorer
+            </button>
+            <button class="nav-item" data-page="dependencies">
+                <span class="nav-icon">◎</span> Dependencies
+            </button>
+            <button class="nav-item" data-page="assessment">
+                <span class="nav-icon">☑</span> MCQ Assessment
+            </button>
+            <button class="nav-item" data-page="corrections">
+                <span class="nav-icon">↔</span> Corrections
+            </button>
+            <button class="nav-item" data-page="reports">
+                <span class="nav-icon">▥</span> Reports
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="connection-card">
+                <span class="status-dot" id="connectionDot"></span>
+                <div>
+                    <strong id="connectionLabel">Connecting...</strong>
+                    <small>Backend status</small>
+                </div>
+            </div>
+            <div class="sidebar-foot">RepoAtlas · University Edition</div>
         </div>
+    </aside>
 
-        <div id="historyList">
-            No corrections yet.
+    <main class="main-area">
+        <header class="topbar">
+            <div>
+                <div class="breadcrumb">Workspace <span>/</span> <strong id="pageBreadcrumb">Dashboard</strong></div>
+                <div class="mobile-brand">RepoAtlas</div>
+            </div>
+            <div class="topbar-actions">
+                <span class="repository-label" id="topRepository">No repository loaded</span>
+                <button class="button button-outline button-small" id="refreshButton">↻ Refresh</button>
+            </div>
+        </header>
+
+        <div class="page-container">
+
+            <!-- DASHBOARD -->
+            <section class="page active" id="page-dashboard">
+                <div class="welcome-row">
+                    <div>
+                        <p class="eyebrow">REPOSITORY WORKSPACE</p>
+                        <h1>Understand your codebase.</h1>
+                        <p class="page-description">Analyze a GitHub repository, explore its structure and check your understanding.</p>
+                    </div>
+                </div>
+
+                <div class="analyze-panel">
+                    <div class="analyze-copy">
+                        <span class="panel-kicker">START HERE</span>
+                        <h2>Analyze a repository</h2>
+                        <p>Enter a public GitHub repository URL to get started.</p>
+                    </div>
+                    <form id="analyzeForm" class="analyze-form">
+                        <label for="repositoryUrl">GitHub repository URL</label>
+                        <div class="url-row">
+                            <input id="repositoryUrl" type="url" placeholder="https://github.com/username/repository" required>
+                            <button class="button button-primary" id="analyzeButton" type="submit">Analyze repository <span>→</span></button>
+                        </div>
+                        <small>Supports Python, JavaScript, TypeScript, Java, C, C++, Go and Rust.</small>
+                    </form>
+                    <div class="analysis-progress hidden" id="analysisProgress">
+                        <div class="progress-heading">
+                            <strong id="progressStage">Preparing analysis...</strong>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress-track"><div id="progressBar"></div></div>
+                        <p id="progressMessage">Please wait while RepoAtlas analyzes your repository.</p>
+                    </div>
+                    <div class="alert alert-error hidden" id="analysisError"></div>
+                </div>
+
+                <div class="section-heading">
+                    <div>
+                        <h2>Repository overview</h2>
+                        <p>Your latest analyzed repository.</p>
+                    </div>
+                    <span class="soft-badge" id="repositoryStatus">Not analyzed</span>
+                </div>
+
+                <div class="repository-summary">
+                    <div class="repo-identity">
+                        <div class="repo-avatar" id="repositoryAvatar">R</div>
+                        <div>
+                            <h3 id="repositoryName">No repository selected</h3>
+                            <p id="repositoryDescription">Analyze a GitHub repository to see its details here.</p>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <article class="stat-card">
+                            <span>Code symbols</span>
+                            <strong id="statNodes">0</strong>
+                            <small>Functions, classes and modules</small>
+                        </article>
+                        <article class="stat-card">
+                            <span>Relationships</span>
+                            <strong id="statEdges">0</strong>
+                            <small>Connections in the graph</small>
+                        </article>
+                        <article class="stat-card">
+                            <span>Source files</span>
+                            <strong id="statFiles">0</strong>
+                            <small>Files represented in the graph</small>
+                        </article>
+                        <article class="stat-card">
+                            <span>Languages</span>
+                            <strong id="statLanguages">0</strong>
+                            <small>Detected languages</small>
+                        </article>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><h3>Languages detected</h3><p>Based on repository analysis.</p></div>
+                        </div>
+                        <div id="languageSummary" class="language-summary empty-state">Analyze a repository to view language information.</div>
+                    </article>
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><h3>What can you do next?</h3><p>Explore your repository step by step.</p></div>
+                        </div>
+                        <div class="quick-links">
+                            <button data-page-link="explorer"><span>01</span><div><strong>Explore code</strong><small>Browse files and code elements</small></div><b>→</b></button>
+                            <button data-page-link="dependencies"><span>02</span><div><strong>View dependencies</strong><small>Understand code relationships</small></div><b>→</b></button>
+                            <button data-page-link="assessment"><span>03</span><div><strong>Take an assessment</strong><small>Try a beginner-friendly MCQ quiz</small></div><b>→</b></button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- CODE EXPLORER -->
+            <section class="page" id="page-explorer">
+                <div class="page-heading">
+                    <p class="eyebrow">EXPLORE</p>
+                    <h1>Code Explorer</h1>
+                    <p class="page-description">Browse the files and code elements found in your repository.</p>
+                </div>
+                <div class="explorer-layout">
+                    <article class="content-card file-panel">
+                        <div class="card-heading">
+                            <div><h3>Repository files</h3><p id="fileCountLabel">0 files</p></div>
+                        </div>
+                        <input class="search-input" id="fileSearch" type="search" placeholder="Search files...">
+                        <div id="fileList" class="file-list empty-state">Analyze a repository to browse its files.</div>
+                    </article>
+                    <article class="content-card symbol-panel">
+                        <div class="card-heading">
+                            <div><h3 id="selectedFileTitle">Select a file</h3><p id="selectedFilePath">Choose a file from the list.</p></div>
+                        </div>
+                        <div id="symbolList" class="symbol-list empty-state">Code elements will appear here.</div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- DEPENDENCIES -->
+            <section class="page" id="page-dependencies">
+                <div class="page-heading">
+                    <p class="eyebrow">CODE STRUCTURE</p>
+                    <h1>Dependency Map</h1>
+                    <p class="page-description">Explore how files and code elements connect to each other.</p>
+                </div>
+                <div class="graph-layout content-card">
+                    <div class="graph-toolbar">
+                        <div><strong>Repository relationships</strong><small id="graphSummary">No graph loaded</small></div>
+                        <div class="toolbar-buttons">
+                            <button class="button button-outline button-small" id="graphZoomOut">−</button>
+                            <button class="button button-outline button-small" id="graphZoomIn">+</button>
+                            <button class="button button-outline button-small" id="graphReset">Reset</button>
+                        </div>
+                    </div>
+                    <div class="graph-canvas" id="graphCanvas">
+                        <svg id="dependencySvg" viewBox="0 0 1200 800" role="img" aria-label="Repository dependency graph">
+                            <g id="dependencyViewport"></g>
+                        </svg>
+                        <div class="graph-empty" id="graphEmpty">
+                            <strong>No dependency graph yet</strong>
+                            <span>Analyze a repository to visualize its code relationships.</span>
+                        </div>
+                    </div>
+                    <div class="graph-legend">
+                        <span><i class="legend-module"></i> Module</span>
+                        <span><i class="legend-class"></i> Class</span>
+                        <span><i class="legend-function"></i> Function / Method</span>
+                        <span><i class="legend-edge"></i> Relationship</span>
+                    </div>
+                    <div class="node-inspector" id="nodeInspector">
+                        <strong>Node details</strong>
+                        <p>Select a node in the graph to inspect it.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ASSESSMENT -->
+            <section class="page" id="page-assessment">
+                <div class="page-heading">
+                    <p class="eyebrow">CHECK YOUR UNDERSTANDING</p>
+                    <h1>MCQ Assessment</h1>
+                    <p class="page-description">Simple questions about your repository and basic software concepts.</p>
+                </div>
+                <div id="assessmentIntro" class="assessment-intro content-card">
+                    <div class="assessment-icon">✓</div>
+                    <h2>Ready to test your understanding?</h2>
+                    <p>This assessment contains 10 beginner-friendly multiple-choice questions. Each question has one correct answer.</p>
+                    <div class="assessment-facts">
+                        <span>10 Questions</span><span>4 Options</span><span>One correct answer</span>
+                    </div>
+                    <button class="button button-primary" id="startAssessment">Start assessment →</button>
+                    <p class="assessment-note" id="assessmentNotice">Analyze a repository first to include repository-specific questions.</p>
+                </div>
+                <div id="assessmentQuiz" class="assessment-quiz content-card hidden">
+                    <div class="quiz-topline">
+                        <span id="questionCounter">Question 1 of 10</span>
+                        <span id="answeredCounter">0 answered</span>
+                    </div>
+                    <div class="progress-track quiz-progress"><div id="quizProgressBar"></div></div>
+                    <div class="question-area">
+                        <span class="question-tag" id="questionTag">REPOSITORY BASICS</span>
+                        <h2 id="questionText">Question text</h2>
+                        <div id="answerOptions" class="answer-options"></div>
+                    </div>
+                    <div class="quiz-navigation">
+                        <button class="button button-outline" id="previousQuestion">← Previous</button>
+                        <button class="button button-primary" id="nextQuestion">Next question →</button>
+                        <button class="button button-primary hidden" id="submitAssessment">Submit assessment</button>
+                    </div>
+                </div>
+                <div id="assessmentResult" class="assessment-result content-card hidden">
+                    <div class="result-icon">✓</div>
+                    <p class="eyebrow">ASSESSMENT COMPLETE</p>
+                    <h2 id="resultHeading">Your results</h2>
+                    <div class="result-score" id="resultScore">0/10</div>
+                    <p id="resultMessage">Your assessment has been completed.</p>
+                    <div class="result-stats">
+                        <div><strong id="resultCorrect">0</strong><span>Correct</span></div>
+                        <div><strong id="resultWrong">0</strong><span>Incorrect</span></div>
+                        <div><strong id="resultPercent">0%</strong><span>Score</span></div>
+                    </div>
+                    <button class="button button-primary" id="retakeAssessment">Retake assessment</button>
+                    <div class="review-area">
+                        <h3>Answer review</h3>
+                        <div id="answerReview"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CORRECTIONS -->
+            <section class="page" id="page-corrections">
+                <div class="page-heading">
+                    <p class="eyebrow">GRAPH QUALITY</p>
+                    <h1>Corrections</h1>
+                    <p class="page-description">Review graph relationships and correct mistakes when needed.</p>
+                </div>
+                <div class="correction-layout">
+                    <article class="content-card">
+                        <h3>Add a relationship</h3>
+                        <p class="card-description">Connect two code elements when a relationship is missing.</p>
+                        <form id="addCorrectionForm" class="stack-form">
+                            <label for="correctionSource">Source element</label>
+                            <select id="correctionSource" required></select>
+                            <label for="correctionTarget">Target element</label>
+                            <select id="correctionTarget" required></select>
+                            <label for="correctionKind">Relationship type</label>
+                            <select id="correctionKind">
+                                <option value="call">Calls</option>
+                                <option value="import">Imports</option>
+                                <option value="contains">Contains</option>
+                                <option value="inherits">Inherits</option>
+                            </select>
+                            <label for="correctionReason">Reason</label>
+                            <textarea id="correctionReason" rows="3" placeholder="Explain why this relationship should exist..." required></textarea>
+                            <button class="button button-primary" type="submit">Add relationship</button>
+                        </form>
+                    </article>
+                    <article class="content-card">
+                        <h3>Relationship history</h3>
+                        <p class="card-description">Review previous graph corrections.</p>
+                        <button class="button button-outline button-small" id="undoCorrection">↶ Undo last correction</button>
+                        <div id="correctionHistory" class="history-list empty-state">No correction history loaded.</div>
+                    </article>
+                </div>
+                <article class="content-card remove-card">
+                    <h3>Remove an incorrect relationship</h3>
+                    <p class="card-description">Choose an existing graph relationship and provide a reason for removing it.</p>
+                    <form id="removeCorrectionForm" class="remove-form">
+                        <select id="removeEdgeSelect" required></select>
+                        <input id="removeReason" type="text" placeholder="Reason for removal" required>
+                        <button class="button button-danger" type="submit">Remove relationship</button>
+                    </form>
+                </article>
+                <div id="correctionMessage" class="alert hidden"></div>
+            </section>
+
+            <!-- REPORTS -->
+            <section class="page" id="page-reports">
+                <div class="page-heading">
+                    <p class="eyebrow">YOUR RESULTS</p>
+                    <h1>Reports</h1>
+                    <p class="page-description">Review repository analysis and your latest assessment result.</p>
+                </div>
+                <div class="report-grid">
+                    <article class="content-card">
+                        <h3>Repository analysis</h3>
+                        <div class="report-row"><span>Repository</span><strong id="reportRepository">Not loaded</strong></div>
+                        <div class="report-row"><span>Code symbols</span><strong id="reportNodes">0</strong></div>
+                        <div class="report-row"><span>Relationships</span><strong id="reportEdges">0</strong></div>
+                        <div class="report-row"><span>Source files represented</span><strong id="reportFiles">0</strong></div>
+                        <div class="report-row"><span>Languages detected</span><strong id="reportLanguages">0</strong></div>
+                    </article>
+                    <article class="content-card">
+                        <h3>Latest assessment</h3>
+                        <div class="report-score" id="reportScore">Not attempted</div>
+                        <p id="reportAssessmentText" class="card-description">Complete an assessment to see your score here.</p>
+                        <button class="button button-outline button-small" data-page-link="assessment">Open assessment →</button>
+                    </article>
+                </div>
+                <div class="content-card report-note">
+                    <strong>About these results</strong>
+                    <p>Repository statistics are based on the extracted graph. Assessment results are calculated from the answers submitted in this browser session.</p>
+                </div>
+            </section>
+
         </div>
-    </section>
+    </main>
+</div>
 
-    <footer>
-        RepoAtlas · Deterministic Repository Comprehension System
-    </footer>
-
-</main>
-
-<script src="/static/app.js"></script>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

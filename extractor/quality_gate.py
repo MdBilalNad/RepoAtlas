@@ -1,11 +1,7 @@
 
 import argparse
 import json
-import re
-from collections import defaultdict
 from pathlib import Path
-
-from extractor.graph_utils import RepositoryGraph
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,48 +19,75 @@ VALID_FAMILIES = {
 }
 
 FAMILY_ORDER = [
-    "impact",
     "edge_traversal",
+    "impact",
     "negative_space",
 ]
+
+CALLS = {"call", "calls"}
+IMPORTS = {"import", "imports"}
+
+
+def node_label(node):
+    if node["kind"] == "module":
+        return node["file_path"]
+    return f"{node['file_path']}.{node['name']}"
 
 
 def build_label_index(graph):
     return {
-        graph.get_node_label(node_id): node_id
-        for node_id in graph.nodes
+        node_label(node): node_id
+        for node_id, node in graph.nodes.items()
     }
 
 
-def find_root_label(question, label_index):
-    matches = [
-        label
-        for label in label_index
-        if label and label in question
-    ]
-
-    if not matches:
-        return None
-
-    return max(matches, key=len)
-
-
 def get_candidate_edges(candidate):
-    evidence = candidate.get("evidence_subgraph", {})
-    return evidence.get("edges", [])
+    return candidate.get("evidence_subgraph", {}).get("edges", [])
 
 
 def get_candidate_nodes(candidate):
-    evidence = candidate.get("evidence_subgraph", {})
-    return evidence.get("nodes", [])
+    return candidate.get("evidence_subgraph", {}).get("nodes", [])
 
 
-def validate_candidate(candidate, graph, label_index):
+def build_actual_edges(graph):
+    result = set()
+
+    for edge in graph.edges:
+        source = graph.nodes.get(edge.get("source"))
+        target = graph.nodes.get(edge.get("target"))
+
+        if source is None or target is None:
+            continue
+
+        result.add(
+            f"{node_label(source)} -> {node_label(target)}"
+        )
+
+    return result
+
+
+def has_file_relationship(graph, file_path):
+    file_node_ids = {
+        node_id
+        for node_id, node in graph.nodes.items()
+        if node.get("file_path") == file_path
+    }
+
+    return any(
+        edge.get("kind", "").lower() in CALLS | IMPORTS
+        and (
+            edge.get("source") in file_node_ids
+            or edge.get("target") in file_node_ids
+        )
+        for edge in graph.edges
+    )
+
+
+def validate_candidate(candidate, graph, label_index, actual_edges):
     reasons = []
 
     family = candidate.get("family")
     question = candidate.get("question", "").strip()
-    candidate_id = candidate.get("id", "UNKNOWN")
 
     if family not in VALID_FAMILIES:
         reasons.append("invalid_question_family")
@@ -72,92 +95,70 @@ def validate_candidate(candidate, graph, label_index):
     if not question:
         reasons.append("empty_question")
 
-    expected_nodes = candidate.get("expected_nodes", [])
-    expected_edges = candidate.get("expected_edges", [])
+    expected_nodes = set(candidate.get("expected_nodes", []))
+    expected_edges = set(candidate.get("expected_edges", []))
 
-    evidence_nodes = get_candidate_nodes(candidate)
-    evidence_edges = get_candidate_edges(candidate)
+    evidence_nodes = set(get_candidate_nodes(candidate))
+    evidence_edges = set(get_candidate_edges(candidate))
 
     if not evidence_nodes:
         reasons.append("missing_evidence_nodes")
 
-    if sorted(set(evidence_nodes)) != sorted(set(expected_nodes)):
+    if evidence_nodes != expected_nodes:
         reasons.append("evidence_node_mismatch")
 
-    if sorted(set(evidence_edges)) != sorted(set(expected_edges)):
+    if evidence_edges != expected_edges:
         reasons.append("evidence_edge_mismatch")
 
     for label in evidence_nodes:
         if label not in label_index:
             reasons.append(f"unknown_evidence_node:{label}")
 
-    actual_call_edges = {
-        (
-            graph.get_node_label(edge["source"]),
-            graph.get_node_label(edge["target"]),
-        )
-        for edge in graph.edges
-        if edge["kind"].lower() in {"call", "calls"}
-    }
+    for edge in evidence_edges:
+        if edge not in actual_edges:
+            reasons.append(f"edge_not_in_graph:{edge}")
 
-    for edge_label in evidence_edges:
-        parts = edge_label.split(" -> ", 1)
+    root_label = candidate.get("root_label")
 
-        if len(parts) != 2:
-            reasons.append(f"malformed_evidence_edge:{edge_label}")
-            continue
-
-        source, target = parts
-
-        if source not in label_index or target not in label_index:
-            reasons.append(f"unknown_evidence_edge_endpoint:{edge_label}")
-            continue
-
-        if (source, target) not in actual_call_edges:
-            reasons.append(f"edge_not_in_graph:{edge_label}")
-
-    root_label = find_root_label(question, label_index)
-
-    if root_label is None:
-        reasons.append("root_node_not_identified")
-        root_id = None
-    else:
-        root_id = label_index[root_label]
-
-        if root_label not in evidence_nodes:
-            reasons.append("root_missing_from_evidence")
+    if not root_label:
+        reasons.append("missing_root_label")
+    elif root_label not in label_index:
+        reasons.append("unknown_root_node")
+    elif root_label not in evidence_nodes:
+        reasons.append("root_missing_from_evidence")
 
     if family == "negative_space":
         if candidate.get("negative_space_expected") is not True:
             reasons.append("negative_space_flag_missing")
 
-        if evidence_edges or expected_edges:
+        if expected_edges:
             reasons.append("negative_space_contains_edges")
 
-        if root_id is not None:
-            root_node = graph.get_node(root_id)
+        if len(expected_nodes) != 1:
+            reasons.append("negative_space_invalid_target")
 
-            if root_node["kind"] != "module":
-                reasons.append("negative_space_root_not_module")
+        if expected_nodes:
+            target = next(iter(expected_nodes))
+            node_id = label_index.get(target)
+            node = graph.nodes.get(node_id) if node_id else None
 
-            if root_node["file_path"] == "__init__.py":
-                reasons.append("trivial_root_module")
+            if node is None or node.get("kind") != "module":
+                reasons.append("negative_space_target_not_module")
+            else:
+                if Path(node["file_path"]).name == "__init__.py":
+                    reasons.append("trivial_root_module")
 
-            if graph.has_call_or_import_relationship(root_id):
-                reasons.append("negative_space_claim_contradicts_graph")
+                if has_file_relationship(graph, node["file_path"]):
+                    reasons.append("negative_space_relationship_exists")
 
-    else:
-        if candidate.get("negative_space_expected") is True:
-            reasons.append("incorrect_negative_space_flag")
+    elif candidate.get("negative_space_expected") is True:
+        reasons.append("incorrect_negative_space_flag")
 
-        if not evidence_edges:
-            reasons.append("insufficient_relationship_evidence")
-
-        if len(evidence_nodes) < 2:
-            reasons.append("insufficient_node_evidence")
+    elif not evidence_edges:
+        reasons.append("insufficient_relationship_evidence")
 
     return {
-        "candidate_id": candidate_id,
+        "candidate_id": candidate.get("id", "UNKNOWN"),
         "valid": not reasons,
         "rejection_reasons": reasons,
         "root_label": root_label,
@@ -170,47 +171,28 @@ def score_candidate(candidate, validation):
 
     nodes = get_candidate_nodes(candidate)
     edges = get_candidate_edges(candidate)
-    question = candidate["question"].lower()
-    family = candidate["family"]
 
     score = 50
-
-    # Reward questions with more concrete evidence.
-    score += min(len(edges) * 5, 20)
-    score += min(max(len(nodes) - 1, 0) * 5, 15)
-
-    # Reward deeper traversal questions.
-    if "transitive" in question or "indirect" in question:
-        score += 15
-
-    # A negative-space question must test a real, meaningful module.
-    if family == "negative_space":
-        score += 5
+    score += min(len(edges) * 5, 25)
+    score += min(max(len(nodes) - 1, 0) * 5, 20)
 
     return min(score, 100)
 
 
-def candidate_signature(candidate, validation):
-    return (
-        candidate.get("family"),
-        validation.get("root_label"),
-        candidate.get("direction"),
-        tuple(sorted(get_candidate_edges(candidate))),
-    )
-
-
 def evaluate_candidates(candidates, graph):
     label_index = build_label_index(graph)
+    actual_edges = build_actual_edges(graph)
 
     accepted = []
     rejected = []
-    seen_signatures = set()
+    seen = set()
 
     for candidate in candidates:
         validation = validate_candidate(
             candidate,
             graph,
             label_index,
+            actual_edges,
         )
 
         if not validation["valid"]:
@@ -221,9 +203,15 @@ def evaluate_candidates(candidates, graph):
             })
             continue
 
-        signature = candidate_signature(candidate, validation)
+        signature = (
+            candidate.get("family"),
+            candidate.get("question_type"),
+            validation["root_label"],
+            candidate.get("direction"),
+            tuple(sorted(get_candidate_edges(candidate))),
+        )
 
-        if signature in seen_signatures:
+        if signature in seen:
             rejected.append({
                 "id": candidate.get("id", "UNKNOWN"),
                 "question": candidate.get("question", ""),
@@ -231,7 +219,7 @@ def evaluate_candidates(candidates, graph):
             })
             continue
 
-        seen_signatures.add(signature)
+        seen.add(signature)
 
         scored = dict(candidate)
         scored["quality_score"] = score_candidate(
@@ -244,9 +232,9 @@ def evaluate_candidates(candidates, graph):
 
     accepted.sort(
         key=lambda item: (
+            FAMILY_ORDER.index(item["family"]),
             -item["quality_score"],
-            item["family"],
-            item["region"],
+            item.get("region", ""),
             item["id"],
         )
     )
@@ -257,41 +245,34 @@ def evaluate_candidates(candidates, graph):
 def select_quality_questions(accepted, limit=10):
     buckets = {
         family: [
-            candidate
-            for candidate in accepted
-            if candidate["family"] == family
+            item for item in accepted
+            if item["family"] == family
         ]
         for family in FAMILY_ORDER
     }
 
     selected = []
-    region_counts = defaultdict(int)
+    used_ids = set()
+    used_roots = set()
 
     while len(selected) < limit:
         added = False
 
         for family in FAMILY_ORDER:
-            remaining = [
-                candidate
-                for candidate in buckets[family]
-                if candidate not in selected
+            available = [
+                item for item in buckets[family]
+                if item["id"] not in used_ids
+                and item.get("quality_root") not in used_roots
             ]
 
-            if not remaining:
+            if not available:
                 continue
 
-            remaining.sort(
-                key=lambda item: (
-                    region_counts[item["region"]],
-                    -item["quality_score"],
-                    item["region"],
-                    item["id"],
-                )
-            )
+            item = available[0]
+            selected.append(item)
+            used_ids.add(item["id"])
+            used_roots.add(item.get("quality_root"))
 
-            chosen = remaining[0]
-            selected.append(chosen)
-            region_counts[chosen["region"]] += 1
             added = True
 
             if len(selected) >= limit:
@@ -299,6 +280,18 @@ def select_quality_questions(accepted, limit=10):
 
         if not added:
             break
+
+    if len(selected) < limit:
+        for family in FAMILY_ORDER:
+            for item in buckets[family]:
+                if item["id"] in used_ids:
+                    continue
+
+                selected.append(item)
+                used_ids.add(item["id"])
+
+                if len(selected) >= limit:
+                    return selected
 
     return selected
 
@@ -314,7 +307,7 @@ def save_json(data, path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate and rank repository comprehension questions."
+        description="Validate repository comprehension questions."
     )
 
     parser.add_argument("--graph", default=str(DEFAULT_GRAPH))
@@ -327,22 +320,17 @@ def main():
     args = parser.parse_args()
 
     if args.limit < 1:
-        parser.error("--limit must be a positive integer.")
+        parser.error("--limit must be positive.")
 
     graph = RepositoryGraph.from_file(args.graph)
 
     with Path(args.candidates).open(
-        "r",
-        encoding="utf-8-sig",
+        "r", encoding="utf-8-sig"
     ) as file:
         candidates = json.load(file)
 
     accepted, rejected = evaluate_candidates(candidates, graph)
-
-    selected = select_quality_questions(
-        accepted,
-        limit=args.limit,
-    )
+    selected = select_quality_questions(accepted, args.limit)
 
     report = {
         "total_candidates": len(candidates),
@@ -357,15 +345,6 @@ def main():
             for family in FAMILY_ORDER
         },
         "rejections": rejected,
-        "selected_scores": [
-            {
-                "id": item["id"],
-                "family": item["family"],
-                "quality_score": item["quality_score"],
-                "region": item["region"],
-            }
-            for item in selected
-        ],
     }
 
     save_json(accepted, args.accepted_output)
@@ -373,20 +352,12 @@ def main():
     save_json(report, args.report)
 
     print("QUESTION QUALITY GATE COMPLETE")
-    print(f"Total candidates: {len(candidates)}")
+    print(f"Candidates: {len(candidates)}")
     print(f"Accepted: {len(accepted)}")
     print(f"Rejected: {len(rejected)}")
     print(f"Selected: {len(selected)}")
 
-    print("\nSELECTED FAMILY COUNTS:")
-    for family, count in report["family_counts"].items():
-        print(f"{family}: {count}")
-
-    print("\nOUTPUT FILES:")
-    print(args.accepted_output)
-    print(args.output)
-    print(args.report)
-
 
 if __name__ == "__main__":
+    from extractor.graph_utils import RepositoryGraph
     main()

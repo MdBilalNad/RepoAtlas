@@ -1,743 +1,1516 @@
 
+"use strict";
+
 const API = {
+    health: "/api/health",
+    analyze: "/api/repositories/analyze",
+    job: id => `/api/repositories/jobs/${encodeURIComponent(id)}`,
+    active: "/api/repositories/active",
     graph: "/api/graph",
+    node: id => `/api/nodes/${encodeURIComponent(id)}`,
     questions: "/api/questions",
+    mcqQuestions: "/api/mcq/questions",
+    mcqSubmit: "/api/mcq/submit",
     history: "/api/corrections/history",
     corrections: "/api/corrections",
     undo: "/api/corrections/undo",
-    regenerate: "/api/questions/regenerate",
     save: "/api/save"
 };
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const svgNS = "http://www.w3.org/2000/svg";
 
 let graphData = null;
-let questionData = [];
-let historyData = [];
-let selectedElement = null;
-let zoomLevel = 1;
-let affectedQuestionIds = [];
+let activeRepository = null;
+let fileGroups = new Map();
+let selectedFile = null;
+let selectedNode = null;
 
-const elements = {
-    nodeCount: document.getElementById("nodeCount"),
-    edgeCount: document.getElementById("edgeCount"),
-    questionCount: document.getElementById("questionCount"),
-    correctionCount: document.getElementById("correctionCount"),
-    graphSvg: document.getElementById("graphSvg"),
-    graphContent: document.getElementById("graphContent"),
-    graphMessage: document.getElementById("graphMessage"),
-    detailsContent: document.getElementById("detailsContent"),
-    questionList: document.getElementById("questionList"),
-    historyList: document.getElementById("historyList"),
-    searchInput: document.getElementById("searchInput"),
-    edgeFilter: document.getElementById("edgeFilter"),
-    refreshBtn: document.getElementById("refreshBtn"),
-    zoomIn: document.getElementById("zoomIn"),
-    zoomOut: document.getElementById("zoomOut"),
-    resetZoom: document.getElementById("resetZoom"),
-    undoBtn: document.getElementById("undoBtn")
+let assessmentQuestions = [];
+let assessmentAnswers = {};
+let assessmentIndex = 0;
+let latestAssessment = null;
+let assessmentSubmitting = false;
+
+let zoom = 1;
+let panX = 0;
+let panY = 0;
+let dragging = false;
+let dragPoint = null;
+let analysisRunning = false;
+
+const languageColors = {
+    python: "#4d91c7",
+    javascript: "#d9b54c",
+    typescript: "#4387cb",
+    java: "#d98253",
+    c: "#718da8",
+    cpp: "#8d80bd",
+    go: "#4cabb0",
+    rust: "#b47c5a"
 };
 
-function createSvgElement(tag, attributes = {}) {
-    const element = document.createElementNS(SVG_NS, tag);
+/* =========================================
+   GENERAL HELPERS
+========================================= */
 
-    for (const [key, value] of Object.entries(attributes)) {
-        element.setAttribute(key, String(value));
-    }
-
-    return element;
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-function createElement(tag, className, text) {
-    const element = document.createElement(tag);
-
-    if (className) element.className = className;
-    if (text !== undefined) element.textContent = text;
-
-    return element;
-}
-
-async function apiRequest(url, options = {}) {
+async function api(url, options = {}) {
     const response = await fetch(url, {
         ...options,
         headers: {
-            "Content-Type": "application/json",
-            ...(options.headers || {})
+            ...(options.body ? {
+                "Content-Type": "application/json"
+            } : {}),
+            ...options.headers
         }
     });
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(data.detail || `Request failed: ${response.status}`);
+        throw new Error(
+            data.detail || data.message ||
+            `Request failed (${response.status})`
+        );
     }
 
     return data;
 }
 
-function getNodeLabel(node) {
-    return `${node.file_path}.${node.name}`;
+function showToast(message) {
+    const toast = $("toast");
+
+    toast.textContent = message;
+    toast.classList.add("visible");
+
+    clearTimeout(showToast.timer);
+
+    showToast.timer = setTimeout(() => {
+        toast.classList.remove("visible");
+    }, 2800);
 }
 
-function getNodeColor(node) {
-    return node.kind === "module" ? "#263c52" : "#183f3a";
+function setConnection(online) {
+    $("connectionDot").className =
+        `status-dot ${online ? "online" : "offline"}`;
+
+    $("connectionLabel").textContent =
+        online ? "Backend connected" : "Backend unavailable";
 }
 
-function getEdgeColor(edge) {
-    if (edge.kind === "call") return "#64b5a1";
-    if (edge.kind === "import") return "#8da7d5";
-    return "#718096";
+function setText(id, value) {
+    $(id).textContent = value ?? "";
 }
 
-function updateZoom() {
-    elements.graphContent.setAttribute(
-        "transform",
-        `scale(${zoomLevel})`
-    );
+function getNodeKind(node) {
+    return String(node.kind || "symbol").toLowerCase();
 }
 
-function calculateLayout(graph) {
-    const modules = graph.nodes
-        .filter(node => node.kind === "module")
-        .sort((a, b) => a.file_path.localeCompare(b.file_path));
+function getNodeName(node) {
+    return node.name || "Unnamed element";
+}
 
-    const functions = graph.nodes.filter(
-        node => node.kind === "function"
-    );
+function formatNumber(value) {
+    return Number(value || 0).toLocaleString("en-IN");
+}
 
-    const positions = new Map();
-    const columns = 4;
-    const columnWidth = 340;
-    const rowHeight = 360;
+/* =========================================
+   PAGE NAVIGATION
+========================================= */
 
-    modules.forEach((module, index) => {
-        const column = index % columns;
-        const row = Math.floor(index / columns);
+function showPage(pageName) {
+    const page = $(`page-${pageName}`);
 
-        const x = 70 + column * columnWidth;
-        const y = 55 + row * rowHeight;
+    if (!page) return;
 
-        positions.set(module.id, {
-            x: x + 110,
-            y,
-            width: 220,
-            height: 48
-        });
-
-        const moduleFunctions = functions
-            .filter(fn => fn.file_path === module.file_path)
-            .sort((a, b) => a.start_line - b.start_line);
-
-        moduleFunctions.forEach((fn, functionIndex) => {
-            positions.set(fn.id, {
-                x: x + 110,
-                y: y + 90 + functionIndex * 82,
-                width: 230,
-                height: 56
-            });
-        });
+    document.querySelectorAll(".page").forEach(element => {
+        element.classList.remove("active");
     });
 
-    const rows = Math.ceil(modules.length / columns);
+    page.classList.add("active");
 
-    return {
-        positions,
-        width: columns * columnWidth + 100,
-        height: Math.max(500, rows * rowHeight + 80)
+    document.querySelectorAll(".nav-item").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.page === pageName
+        );
+    });
+
+    const labels = {
+        dashboard: "Dashboard",
+        explorer: "Code Explorer",
+        dependencies: "Dependencies",
+        assessment: "MCQ Assessment",
+        corrections: "Corrections",
+        reports: "Reports"
     };
-}
 
-function drawGraph() {
-    if (!graphData) return;
+    setText("pageBreadcrumb", labels[pageName] || pageName);
 
-    const searchTerm = elements.searchInput.value
-        .trim()
-        .toLowerCase();
-
-    const edgeType = elements.edgeFilter.value;
-
-    const layout = calculateLayout(graphData);
-    const positions = layout.positions;
-
-    elements.graphContent.replaceChildren();
-
-    elements.graphSvg.setAttribute(
-        "viewBox",
-        `0 0 ${layout.width} ${layout.height}`
-    );
-
-    elements.graphSvg.setAttribute(
-        "width",
-        layout.width
-    );
-
-    elements.graphSvg.setAttribute(
-        "height",
-        layout.height
-    );
-
-    const visibleNodes = graphData.nodes.filter(node => {
-        if (!searchTerm) return true;
-
-        return (
-            node.name.toLowerCase().includes(searchTerm) ||
-            node.file_path.toLowerCase().includes(searchTerm)
-        );
-    });
-
-    const visibleNodeIds = new Set(
-        visibleNodes.map(node => node.id)
-    );
-
-    const visibleEdges = graphData.edges.filter(edge => {
-        const typeMatches =
-            edgeType === "all" || edge.kind === edgeType;
-
-        const endpointsMatch =
-            visibleNodeIds.has(edge.source) &&
-            visibleNodeIds.has(edge.target);
-
-        return typeMatches && endpointsMatch;
-    });
-
-    // Draw relationships first so nodes appear above them.
-    for (const edge of visibleEdges) {
-        const source = positions.get(edge.source);
-        const target = positions.get(edge.target);
-
-        if (!source || !target) continue;
-
-        const x1 = source.x + source.width / 2;
-        const y1 = source.y + source.height / 2;
-        const x2 = target.x + target.width / 2;
-        const y2 = target.y + target.height / 2;
-
-        const curve = Math.max(35, Math.abs(y2 - y1) * 0.35);
-
-        const path = createSvgElement("path", {
-            d: `M ${x1} ${y1} C ${x1 + curve} ${y1}, ${x2 + curve} ${y2}, ${x2} ${y2}`,
-            fill: "none",
-            stroke: getEdgeColor(edge),
-            "stroke-width": selectedElement?.id === edge.id ? 4 : 2,
-            "stroke-opacity": 0.8,
-            "stroke-dasharray":
-                edge.confidence_tier === "A" ? "none" : "7 5",
-            class: "graph-edge"
-        });
-
-        path.style.cursor = "pointer";
-
-        path.addEventListener("click", () => {
-            inspectEdge(edge);
-        });
-
-        elements.graphContent.appendChild(path);
+    if (pageName === "dependencies") {
+        renderDependencyGraph();
     }
 
-    // Draw nodes.
-    for (const node of visibleNodes) {
-        const position = positions.get(node.id);
-        if (!position) continue;
-
-        const group = createSvgElement("g", {
-            class: "graph-node"
-        });
-
-        group.style.cursor = "pointer";
-
-        const isSelected = selectedElement?.id === node.id;
-
-        const rect = createSvgElement("rect", {
-            x: position.x,
-            y: position.y,
-            width: position.width,
-            height: position.height,
-            rx: 9,
-            fill: getNodeColor(node),
-            stroke: isSelected ? "#f4c56a" : "#496277",
-            "stroke-width": isSelected ? 3 : 1.5
-        });
-
-        const name = createSvgElement("text", {
-            x: position.x + 12,
-            y: position.y + 22,
-            fill: "#f1f5f9",
-            "font-size": 13,
-            "font-weight": 600
-        });
-
-        name.textContent = node.name;
-
-        const subtitle = createSvgElement("text", {
-            x: position.x + 12,
-            y: position.y + 39,
-            fill: "#a8b8c8",
-            "font-size": 10
-        });
-
-        subtitle.textContent =
-            node.kind === "module"
-                ? "MODULE"
-                : `${node.file_path} · L${node.start_line}`;
-
-        group.append(rect, name, subtitle);
-
-        group.addEventListener("click", () => {
-            inspectNode(node);
-        });
-
-        elements.graphContent.appendChild(group);
+    if (pageName === "corrections") {
+        loadCorrectionData();
     }
 
-    elements.graphMessage.textContent =
-        `${visibleNodes.length} nodes · ${visibleEdges.length} visible relationships`;
+    if (pageName === "reports") {
+        renderReport();
+    }
 
-    elements.graphMessage.style.display = "block";
-
-    updateZoom();
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function showEmptyDetails(title, description) {
-    elements.detailsContent.replaceChildren();
+document.querySelectorAll("[data-page]").forEach(button => {
+    button.addEventListener("click", () => {
+        showPage(button.dataset.page);
+    });
+});
 
-    const heading = createElement("h4", "", title);
-    const paragraph = createElement("p", "", description);
+document.querySelectorAll("[data-page-link]").forEach(button => {
+    button.addEventListener("click", () => {
+        showPage(button.dataset.pageLink);
+    });
+});
 
-    elements.detailsContent.append(heading, paragraph);
+/* =========================================
+   BACKEND CONNECTION
+========================================= */
+
+async function checkBackend() {
+    try {
+        await api(API.health);
+        setConnection(true);
+        return true;
+    } catch {
+        setConnection(false);
+        return false;
+    }
 }
 
-async function inspectNode(node) {
-    selectedElement = node;
-    drawGraph();
+/* =========================================
+   REPOSITORY ANALYSIS
+========================================= */
+
+function updateAnalysisProgress(stage, message) {
+    const stages = [
+        "Preparing analysis",
+        "Cloning repository",
+        "Detecting languages",
+        "Building dependency graph",
+        "Generating assessment bank",
+        "Saving analysis",
+        "Complete"
+    ];
+
+    let index = stages.indexOf(stage);
+
+    if (index < 0) index = 0;
+
+    $("analysisProgress").classList.remove("hidden");
+    $("analysisError").classList.add("hidden");
+
+    setText("progressStage", stage || "Analyzing repository...");
+    setText("progressMessage", message || "Please wait...");
+
+    const percentage = Math.round(
+        ((index + 1) / stages.length) * 100
+    );
+
+    $("progressPercent").textContent = `${percentage}%`;
+    $("progressBar").style.width = `${percentage}%`;
+}
+
+function showAnalysisError(message) {
+    $("analysisError").textContent = message;
+    $("analysisError").classList.remove("hidden");
+    $("analysisProgress").classList.add("hidden");
+}
+
+async function beginRepositoryAnalysis(event) {
+    event.preventDefault();
+
+    if (analysisRunning) return;
+
+    const githubUrl = $("repositoryUrl").value.trim();
+
+    if (!githubUrl) {
+        showToast("Enter a GitHub repository URL.");
+        return;
+    }
+
+    analysisRunning = true;
+    $("analyzeButton").disabled = true;
+    $("analysisError").classList.add("hidden");
+
+    updateAnalysisProgress(
+        "Preparing analysis",
+        "Connecting to the RepoAtlas backend..."
+    );
 
     try {
-        const details = await apiRequest(
-            `/api/nodes/${encodeURIComponent(node.id)}`
-        );
-
-        elements.detailsContent.replaceChildren();
-
-        elements.detailsContent.append(
-            createElement("span", "tag", "NODE"),
-            createElement("h3", "", node.name),
-            createElement("p", "", node.file_path),
-            createElement("p", "", `Type: ${node.kind}`),
-            createElement(
-                "p",
-                "",
-                `Lines: ${node.start_line}-${node.end_line}`
-            )
-        );
-
-        const relationships = details.relationships || [];
-
-        elements.detailsContent.append(
-            createElement("h4", "", "Relationships"),
-            createElement(
-                "p",
-                "",
-                `${relationships.length} connected relationships`
-            )
-        );
-
-        for (const relationship of relationships) {
-            const item = createElement(
-                "button",
-                "detail-link",
-                `${relationship.kind}: ${relationship.id}`
-            );
-
-            item.addEventListener("click", () => {
-                inspectEdge(relationship);
-            });
-
-            elements.detailsContent.appendChild(item);
-        }
-
-        addEdgeCreationForm(node);
-
-    } catch (error) {
-        showEmptyDetails("Inspector error", error.message);
-    }
-}
-
-async function inspectEdge(edge) {
-    selectedElement = edge;
-    drawGraph();
-
-    try {
-        const details = await apiRequest(
-            `/api/edges/${encodeURIComponent(edge.id)}`
-        );
-
-        elements.detailsContent.replaceChildren();
-
-        elements.detailsContent.append(
-            createElement("span", "tag", "RELATIONSHIP"),
-            createElement("h3", "", edge.kind),
-            createElement("p", "", `ID: ${edge.id}`),
-            createElement(
-                "p",
-                "",
-                `Confidence: ${edge.confidence_tier}`
-            )
-        );
-
-        if (details.source_node && details.target_node) {
-            elements.detailsContent.append(
-                createElement(
-                    "p",
-                    "",
-                    `From: ${getNodeLabel(details.source_node)}`
-                ),
-                createElement(
-                    "p",
-                    "",
-                    `To: ${getNodeLabel(details.target_node)}`
-                )
+        if (!await checkBackend()) {
+            throw new Error(
+                "Backend unavailable. Start the FastAPI server and try again."
             );
         }
 
-        const removeButton = createElement(
-            "button",
-            "danger-button",
-            "Remove relationship"
-        );
-
-        removeButton.addEventListener("click", () => {
-            removeRelationship(edge);
-        });
-
-        elements.detailsContent.appendChild(removeButton);
-
-    } catch (error) {
-        showEmptyDetails("Inspector error", error.message);
-    }
-}
-
-function addEdgeCreationForm(selectedNode) {
-    const section = createElement("div", "correction-form");
-    section.appendChild(createElement("h4", "", "Add relationship"));
-
-    const targetSelect = document.createElement("select");
-
-    for (const node of graphData.nodes) {
-        if (node.id === selectedNode.id) continue;
-
-        const option = document.createElement("option");
-        option.value = node.id;
-        option.textContent = getNodeLabel(node);
-        targetSelect.appendChild(option);
-    }
-
-    const kindSelect = document.createElement("select");
-
-    for (const kind of ["call", "import", "contains", "inheritance"]) {
-        const option = document.createElement("option");
-        option.value = kind;
-        option.textContent = kind;
-        kindSelect.appendChild(option);
-    }
-
-    const reasonInput = document.createElement("input");
-    reasonInput.placeholder = "Reason for correction";
-
-    const addButton = createElement(
-        "button",
-        "secondary-button",
-        "Add relationship"
-    );
-
-    addButton.addEventListener("click", async () => {
-        if (!reasonInput.value.trim()) {
-            alert("Please provide a correction reason.");
-            return;
-        }
-
-        await submitCorrection({
-            action: "add_edge",
-            source: selectedNode.id,
-            target: targetSelect.value,
-            kind: kindSelect.value,
-            confidence_tier: "B",
-            reason: reasonInput.value.trim(),
-            corrected_by: "developer"
-        });
-    });
-
-    section.append(
-        targetSelect,
-        kindSelect,
-        reasonInput,
-        addButton
-    );
-
-    elements.detailsContent.appendChild(section);
-}
-
-async function removeRelationship(edge) {
-    const reason = prompt("Why should this relationship be removed?");
-
-    if (!reason || !reason.trim()) return;
-
-    await submitCorrection({
-        action: "remove_edge",
-        edge_id: edge.id,
-        reason: reason.trim(),
-        corrected_by: "developer"
-    });
-}
-
-async function submitCorrection(correction) {
-    try {
-        const result = await apiRequest(API.corrections, {
-            method: "POST",
-            body: JSON.stringify(correction)
-        });
-
-        affectedQuestionIds = result.affected_questions || [];
-
-        await loadDashboard();
-
-        showEmptyDetails(
-            "Correction applied",
-            `${result.record?.action || correction.action} completed. ` +
-            `${affectedQuestionIds.length} questions may be affected.`
-        );
-
-        if (affectedQuestionIds.length > 0) {
-            addRegenerationButton();
-        }
-
-        alert("Correction applied successfully.");
-
-    } catch (error) {
-        alert(`Correction failed: ${error.message}`);
-    }
-}
-
-function addRegenerationButton() {
-    const button = createElement(
-        "button",
-        "secondary-button",
-        "Regenerate affected questions"
-    );
-
-    button.addEventListener("click", regenerateQuestions);
-
-    elements.detailsContent.appendChild(button);
-}
-
-async function regenerateQuestions() {
-    if (!affectedQuestionIds.length) return;
-
-    try {
-        const result = await apiRequest(API.regenerate, {
+        const result = await api(API.analyze, {
             method: "POST",
             body: JSON.stringify({
-                question_ids: affectedQuestionIds
+                github_url: githubUrl
             })
         });
 
-        await loadQuestions();
+        if (!result.job_id) {
+            throw new Error("The server did not return an analysis job ID.");
+        }
 
-        showEmptyDetails(
-            "Regeneration complete",
-            `${result.regenerated.length} replacement questions created. ` +
-            `${result.removed.length} original questions removed.`
+        await pollAnalysis(result.job_id);
+        await loadDashboardData();
+
+        $("analysisProgress").classList.add("hidden");
+
+        showToast("Repository analysis completed.");
+        showPage("dashboard");
+
+    } catch (error) {
+        showAnalysisError(error.message);
+
+    } finally {
+        analysisRunning = false;
+        $("analyzeButton").disabled = false;
+    }
+}
+
+async function pollAnalysis(jobId) {
+    for (let attempt = 0; attempt < 180; attempt++) {
+        const job = await api(API.job(jobId));
+
+        updateAnalysisProgress(job.stage, job.message);
+
+        if (job.status === "completed") {
+            return;
+        }
+
+        if (job.status === "failed") {
+            throw new Error(job.message || "Repository analysis failed.");
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+
+    throw new Error(
+        "Analysis timed out. Check the backend terminal for details."
+    );
+}
+
+$("analyzeForm").addEventListener("submit", beginRepositoryAnalysis);
+
+/* =========================================
+   LOAD REPOSITORY DATA
+========================================= */
+
+async function loadDashboardData() {
+    const [active, graph] = await Promise.all([
+        api(API.active),
+        api(API.graph)
+    ]);
+
+    if (!active.loaded || !active.repository) {
+        throw new Error("No analyzed repository is currently loaded.");
+    }
+
+    activeRepository = active.repository;
+    graphData = graph;
+
+    selectedFile = null;
+    selectedNode = null;
+
+    // A new repository means the old assessment is no longer valid.
+    assessmentQuestions = [];
+    assessmentAnswers = {};
+    assessmentIndex = 0;
+    latestAssessment = null;
+    assessmentSubmitting = false;
+
+    resetAssessmentInterface();
+
+    renderDashboard();
+    prepareExplorer();
+    populateCorrectionSelectors();
+    renderReport();
+}
+
+async function refreshDashboard() {
+    try {
+        const online = await checkBackend();
+
+        if (!online) {
+            showToast("Cannot connect to the backend.");
+            return;
+        }
+
+        await loadDashboardData();
+        showToast("Repository information refreshed.");
+
+    } catch (error) {
+        showToast(error.message);
+    }
+}
+
+$("refreshButton").addEventListener("click", refreshDashboard);
+
+/* =========================================
+   DASHBOARD
+========================================= */
+
+function renderDashboard() {
+    const nodes = graphData?.nodes || [];
+    const edges = graphData?.edges || [];
+
+    const repositoryName =
+        activeRepository.repository ||
+        activeRepository.name ||
+        activeRepository.full_name ||
+        "Repository";
+
+    const fullName =
+        activeRepository.full_name || repositoryName;
+
+    const filePaths = new Set(
+        nodes.map(node => node.file_path).filter(Boolean)
+    );
+
+    const languages = getLanguageCounts();
+
+    $("repositoryAvatar").textContent =
+        repositoryName.charAt(0).toUpperCase();
+
+    setText("repositoryName", fullName);
+
+    setText(
+        "repositoryDescription",
+        `Analyzed repository · ${activeRepository.commit_sha || "Commit information unavailable"}`
+    );
+
+    setText("topRepository", fullName);
+    setText("statNodes", formatNumber(nodes.length));
+    setText("statEdges", formatNumber(edges.length));
+
+    setText(
+        "statFiles",
+        formatNumber(activeRepository.supported_file_count ?? filePaths.size)
+    );
+
+    setText("statLanguages", Object.keys(languages).length);
+
+    $("repositoryStatus").textContent = "Analysis complete";
+    $("repositoryStatus").classList.add("success");
+
+    renderLanguageSummary(languages);
+
+    setText(
+        "graphSummary",
+        `${nodes.length} code elements · ${edges.length} relationships`
+    );
+
+    $("assessmentNotice").textContent =
+        "Questions are generated from the analyzed repository dependency graph.";
+
+    renderReport();
+}
+
+function getLanguageCounts() {
+    const supplied =
+        activeRepository?.language_counts ||
+        graphData?.repo_metadata?.language_counts;
+
+    if (supplied && Object.keys(supplied).length) {
+        return supplied;
+    }
+
+    const counts = {};
+
+    (graphData?.nodes || []).forEach(node => {
+        const language = String(node.language || "unknown").toLowerCase();
+        counts[language] = (counts[language] || 0) + 1;
+    });
+
+    return counts;
+}
+
+function renderLanguageSummary(counts) {
+    const container = $("languageSummary");
+    container.replaceChildren();
+
+    const entries = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1]);
+
+    const total = entries.reduce(
+        (sum, [, count]) => sum + Number(count),
+        0
+    );
+
+    if (!entries.length || total <= 0) {
+        container.textContent = "No language information available.";
+        container.classList.add("empty-state");
+        return;
+    }
+
+    container.classList.remove("empty-state");
+
+    entries.forEach(([language, count]) => {
+        const row = document.createElement("div");
+        row.className = "language-item";
+
+        const name = document.createElement("span");
+        name.className = "language-name";
+        name.textContent = language;
+
+        const track = document.createElement("div");
+        track.className = "language-track";
+
+        const fill = document.createElement("div");
+        fill.className = "language-fill";
+        fill.style.width = `${(count / total) * 100}%`;
+        fill.style.background =
+            languageColors[language] || "var(--green)";
+
+        track.appendChild(fill);
+
+        const value = document.createElement("span");
+        value.className = "language-value";
+        value.textContent = String(count);
+
+        row.append(name, track, value);
+        container.appendChild(row);
+    });
+}
+
+/* =========================================
+   CODE EXPLORER
+========================================= */
+
+function prepareExplorer() {
+    fileGroups.clear();
+
+    (graphData?.nodes || []).forEach(node => {
+        const path = node.file_path || "Unknown file";
+
+        if (!fileGroups.has(path)) {
+            fileGroups.set(path, []);
+        }
+
+        fileGroups.get(path).push(node);
+    });
+
+    setText("fileCountLabel", `${fileGroups.size} files`);
+
+    renderFileList();
+}
+
+function renderFileList(filter = "") {
+    const container = $("fileList");
+    container.replaceChildren();
+
+    const paths = [...fileGroups.keys()]
+        .filter(path => path.toLowerCase().includes(filter.toLowerCase()))
+        .sort();
+
+    if (!paths.length) {
+        container.textContent = filter
+            ? "No matching files found."
+            : "No source files found.";
+
+        container.classList.add("empty-state");
+        return;
+    }
+
+    container.classList.remove("empty-state");
+
+    paths.forEach(path => {
+        const nodes = fileGroups.get(path);
+        const row = document.createElement("button");
+
+        row.className = "file-entry";
+        row.classList.toggle("selected", selectedFile === path);
+
+        const icon = document.createElement("span");
+        icon.textContent = "▤";
+
+        const name = document.createElement("span");
+        name.textContent = path.split(/[\\/]/).pop();
+        name.title = path;
+
+        const count = document.createElement("small");
+        count.textContent = `${nodes.length} elements`;
+
+        row.append(icon, name, count);
+
+        row.addEventListener("click", () => {
+            selectedFile = path;
+            renderFileList($("fileSearch").value);
+            renderSymbols(path);
+        });
+
+        container.appendChild(row);
+    });
+}
+
+function renderSymbols(path) {
+    const nodes = fileGroups.get(path) || [];
+
+    setText(
+        "selectedFileTitle",
+        path.split(/[\\/]/).pop()
+    );
+
+    setText("selectedFilePath", path);
+
+    const container = $("symbolList");
+    container.replaceChildren();
+
+    if (!nodes.length) {
+        container.textContent = "No code elements found in this file.";
+        return;
+    }
+
+    nodes
+        .slice()
+        .sort((a, b) => (a.start_line || 0) - (b.start_line || 0))
+        .forEach(node => {
+            const row = document.createElement("button");
+            row.className = "symbol-entry";
+
+            const icon = document.createElement("span");
+            icon.className = "symbol-kind";
+            icon.textContent = getNodeKind(node).charAt(0).toUpperCase();
+
+            const name = document.createElement("span");
+            name.textContent = getNodeName(node);
+
+            const location = document.createElement("small");
+            location.textContent = `Line ${node.start_line || "?"}`;
+
+            row.append(icon, name, location);
+
+            row.addEventListener("click", () => {
+                selectGraphNode(node.id);
+                showPage("dependencies");
+            });
+
+            container.appendChild(row);
+        });
+}
+
+$("fileSearch").addEventListener("input", event => {
+    renderFileList(event.target.value);
+});
+
+/* =========================================
+   LIGHTWEIGHT DEPENDENCY GRAPH
+========================================= */
+
+function svgElement(tag, attributes = {}) {
+    const element = document.createElementNS(svgNS, tag);
+
+    Object.entries(attributes).forEach(([key, value]) => {
+        element.setAttribute(key, String(value));
+    });
+
+    return element;
+}
+
+function renderDependencyGraph() {
+    const viewport = $("dependencyViewport");
+    viewport.replaceChildren();
+
+    const allNodes = graphData?.nodes || [];
+    const allEdges = graphData?.edges || [];
+
+    $("graphEmpty").classList.toggle("hidden", allNodes.length > 0);
+
+    if (!allNodes.length) return;
+
+    const MAX_NODES = 100;
+    const MAX_EDGES = 160;
+
+    const degree = new Map();
+
+    allNodes.forEach(node => {
+        degree.set(node.id, 0);
+    });
+
+    allEdges.forEach(edge => {
+        degree.set(
+            edge.source,
+            (degree.get(edge.source) || 0) + 1
         );
 
-        if (result.removed.length > result.regenerated.length) {
-            elements.detailsContent.appendChild(
-                createElement(
-                    "p",
-                    "warning-text",
-                    "Some questions had no valid replacements. The question bank is smaller."
-                )
+        degree.set(
+            edge.target,
+            (degree.get(edge.target) || 0) + 1
+        );
+    });
+
+    const visibleNodes = [...allNodes]
+        .sort((a, b) => degree.get(b.id) - degree.get(a.id))
+        .slice(0, MAX_NODES);
+
+    const visibleIds = new Set(
+        visibleNodes.map(node => node.id)
+    );
+
+    const visibleEdges = allEdges
+        .filter(edge =>
+            visibleIds.has(edge.source) &&
+            visibleIds.has(edge.target)
+        )
+        .slice(0, MAX_EDGES);
+
+    const width = 1200;
+    const height = 700;
+    const columns = 10;
+
+    const cellWidth = width / columns;
+    const rows = Math.ceil(visibleNodes.length / columns);
+    const cellHeight = height / Math.max(rows, 1);
+
+    const positions = new Map();
+
+    visibleNodes.forEach((node, index) => {
+        const column = index % columns;
+        const row = Math.floor(index / columns);
+
+        positions.set(node.id, {
+            x: column * cellWidth + cellWidth / 2,
+            y: row * cellHeight + cellHeight / 2
+        });
+    });
+
+    const edgeGroup = svgElement("g");
+    const nodeGroup = svgElement("g");
+
+    visibleEdges.forEach(edge => {
+        const from = positions.get(edge.source);
+        const to = positions.get(edge.target);
+
+        if (!from || !to) return;
+
+        edgeGroup.appendChild(svgElement("line", {
+            x1: from.x,
+            y1: from.y,
+            x2: to.x,
+            y2: to.y,
+            class: "graph-edge"
+        }));
+    });
+
+    visibleNodes.forEach(node => {
+        const point = positions.get(node.id);
+        const kind = getNodeKind(node);
+
+        const group = svgElement("g", {
+            class: `graph-node ${kind}`,
+            transform: `translate(${point.x} ${point.y})`,
+            "data-id": node.id,
+            tabindex: "0",
+            role: "button"
+        });
+
+        const radius =
+            kind === "module" ? 10 :
+            kind === "class" ? 8 : 6;
+
+        group.appendChild(
+            svgElement("circle", { r: radius })
+        );
+
+        const label = svgElement("text", { y: -15 });
+        const name = getNodeName(node);
+
+        label.textContent =
+            name.length > 17
+                ? `${name.slice(0, 15)}…`
+                : name;
+
+        group.appendChild(label);
+
+        group.addEventListener("click", () => {
+            selectGraphNode(node.id);
+        });
+
+        group.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                selectGraphNode(node.id);
+            }
+        });
+
+        nodeGroup.appendChild(group);
+    });
+
+    viewport.append(edgeGroup, nodeGroup);
+
+    setText(
+        "graphSummary",
+        `${visibleNodes.length} of ${allNodes.length} nodes · ${visibleEdges.length} of ${allEdges.length} relationships displayed`
+    );
+
+    resetGraph();
+
+    if (selectedNode) {
+        document.querySelectorAll(".graph-node").forEach(element => {
+            element.classList.toggle(
+                "selected",
+                element.dataset.id === selectedNode
+            );
+        });
+    }
+}
+
+function updateGraphTransform() {
+    $("dependencyViewport").setAttribute(
+        "transform",
+        `translate(${panX} ${panY}) scale(${zoom})`
+    );
+}
+
+function resetGraph() {
+    zoom = 1;
+    panX = 0;
+    panY = 0;
+    updateGraphTransform();
+}
+
+$("graphZoomIn").addEventListener("click", () => {
+    zoom = Math.min(2.5, zoom * 1.2);
+    updateGraphTransform();
+});
+
+$("graphZoomOut").addEventListener("click", () => {
+    zoom = Math.max(0.4, zoom / 1.2);
+    updateGraphTransform();
+});
+
+$("graphReset").addEventListener("click", resetGraph);
+
+const dependencySvg = $("dependencySvg");
+
+dependencySvg.addEventListener("pointerdown", event => {
+    if (event.target.closest(".graph-node")) return;
+
+    dragging = true;
+    dragPoint = {
+        x: event.clientX,
+        y: event.clientY
+    };
+
+    dependencySvg.classList.add("dragging");
+    dependencySvg.setPointerCapture(event.pointerId);
+});
+
+dependencySvg.addEventListener("pointermove", event => {
+    if (!dragging || !dragPoint) return;
+
+    const rect = dependencySvg.getBoundingClientRect();
+
+    panX += (event.clientX - dragPoint.x) * (1200 / rect.width);
+    panY += (event.clientY - dragPoint.y) * (700 / rect.height);
+
+    dragPoint = {
+        x: event.clientX,
+        y: event.clientY
+    };
+
+    updateGraphTransform();
+});
+
+function stopGraphDragging() {
+    dragging = false;
+    dragPoint = null;
+    dependencySvg.classList.remove("dragging");
+}
+
+dependencySvg.addEventListener("pointerup", stopGraphDragging);
+dependencySvg.addEventListener("pointercancel", stopGraphDragging);
+dependencySvg.addEventListener("lostpointercapture", stopGraphDragging);
+
+dependencySvg.addEventListener("wheel", event => {
+    event.preventDefault();
+
+    zoom = Math.max(
+        0.4,
+        Math.min(2.5, zoom * (event.deltaY < 0 ? 1.1 : 0.9))
+    );
+
+    updateGraphTransform();
+}, { passive: false });
+
+async function selectGraphNode(nodeId) {
+    selectedNode = nodeId;
+
+    document.querySelectorAll(".graph-node").forEach(element => {
+        element.classList.toggle(
+            "selected",
+            element.dataset.id === nodeId
+        );
+    });
+
+    const inspector = $("nodeInspector");
+    inspector.textContent = "Loading node details...";
+
+    try {
+        const data = await api(API.node(nodeId));
+        const node = data.node;
+        const relationships = data.relationships || [];
+
+        inspector.replaceChildren();
+
+        const title = document.createElement("strong");
+        title.textContent = getNodeName(node);
+
+        const info = document.createElement("p");
+        info.textContent =
+            `${node.kind} · ${node.language} · ${node.file_path} · Lines ${node.start_line}-${node.end_line}`;
+
+        const relation = document.createElement("p");
+        relation.textContent =
+            `${relationships.length} connected relationships`;
+
+        inspector.append(title, info, relation);
+
+    } catch (error) {
+        inspector.textContent = error.message;
+    }
+}
+
+/* =========================================
+   MCQ ASSESSMENT
+   Questions and scoring come from the backend.
+========================================= */
+
+async function startAssessment() {
+    if (!graphData || !activeRepository) {
+        showToast("Analyze a repository before starting the assessment.");
+        return;
+    }
+
+    const startButton = $("startAssessment");
+    startButton.disabled = true;
+    startButton.textContent = "Loading questions...";
+
+    try {
+        const data = await api(API.mcqQuestions);
+
+        if (!Array.isArray(data.questions) || !data.questions.length) {
+            throw new Error(
+                "The backend did not generate any MCQ questions for this repository."
             );
         }
 
-        affectedQuestionIds = [];
+        assessmentQuestions = data.questions;
+        assessmentAnswers = {};
+        assessmentIndex = 0;
+        latestAssessment = null;
+        assessmentSubmitting = false;
 
-    } catch (error) {
-        alert(`Regeneration failed: ${error.message}`);
-    }
-}
+        validateAssessmentQuestions();
 
-async function loadGraph() {
-    const graph = await apiRequest(API.graph);
+        $("assessmentIntro").classList.add("hidden");
+        $("assessmentResult").classList.add("hidden");
+        $("assessmentQuiz").classList.remove("hidden");
 
-    graphData = graph;
-
-    elements.nodeCount.textContent =
-        graph.summary?.total_nodes ?? graph.nodes.length;
-
-    elements.edgeCount.textContent =
-        graph.summary?.total_edges ?? graph.edges.length;
-
-    drawGraph();
-}
-
-async function loadQuestions() {
-    const data = await apiRequest(API.questions);
-
-    questionData = data.questions || [];
-
-    elements.questionCount.textContent =
-        data.total ?? questionData.length;
-
-    elements.questionList.replaceChildren();
-
-    if (!questionData.length) {
-        elements.questionList.textContent = "No questions available.";
-        return;
-    }
-
-    for (const question of questionData) {
-        const item = createElement("article", "question-item");
-
-        item.append(
-            createElement(
-                "strong",
-                "",
-                `${question.id} | ${question.family}`
-            ),
-            createElement("p", "", question.question)
+        setText(
+            "assessmentNotice",
+            `${data.total ?? assessmentQuestions.length} repository-based questions are available.`
         );
 
-        elements.questionList.appendChild(item);
-    }
-}
+        renderAssessmentQuestion();
 
-async function loadHistory() {
-    const data = await apiRequest(API.history);
-
-    historyData = data.history || [];
-
-    elements.correctionCount.textContent =
-        historyData.filter(item => !item.reversed).length;
-
-    elements.historyList.replaceChildren();
-
-    if (!historyData.length) {
-        elements.historyList.textContent = "No corrections yet.";
-        return;
-    }
-
-    for (const record of [...historyData].reverse()) {
-        const item = createElement("article", "history-item");
-
-        item.append(
-            createElement(
-                "strong",
-                "",
-                `${record.action || "Correction"} · ${record.id || ""}`
-            ),
-            createElement(
-                "p",
-                "",
-                record.reason || "No reason provided."
-            ),
-            createElement(
-                "span",
-                "history-status",
-                record.reversed ? "Undone" : "Active"
-            )
-        );
-
-        elements.historyList.appendChild(item);
-    }
-}
-
-async function loadDashboard() {
-    elements.graphMessage.textContent = "Loading repository graph...";
-    elements.graphMessage.style.display = "block";
-
-    try {
-        await Promise.all([
-            loadGraph(),
-            loadQuestions(),
-            loadHistory()
-        ]);
     } catch (error) {
-        elements.graphMessage.textContent =
-            `Could not load dashboard: ${error.message}`;
+        showToast(error.message);
 
-        showEmptyDetails("Loading failed", error.message);
-        console.error("RepoAtlas loading error:", error);
+    } finally {
+        startButton.disabled = false;
+        startButton.textContent = "Start assessment →";
     }
 }
 
-async function undoCorrection() {
-    try {
-        await apiRequest(API.undo, {
-            method: "POST",
-            body: JSON.stringify({})
+function validateAssessmentQuestions() {
+    assessmentQuestions.forEach((question, index) => {
+        if (!question.id || !question.question) {
+            throw new Error(
+                `Question ${index + 1} has an invalid response from the backend.`
+            );
+        }
+
+        if (!Array.isArray(question.options) || question.options.length !== 4) {
+            throw new Error(
+                `Question ${index + 1} does not contain exactly four options.`
+            );
+        }
+
+        question.options.forEach(option => {
+            if (!option.id || option.text === undefined) {
+                throw new Error(
+                    `Question ${index + 1} contains an invalid option.`
+                );
+            }
         });
-
-        selectedElement = null;
-
-        await loadDashboard();
-
-        showEmptyDetails(
-            "Last correction undone",
-            "The previous graph state has been restored."
-        );
-
-    } catch (error) {
-        alert(`Undo failed: ${error.message}`);
-    }
+    });
 }
 
-async function saveChanges() {
-    try {
-        await apiRequest(API.save, {
-            method: "POST",
-            body: JSON.stringify({})
-        });
+function renderAssessmentQuestion() {
+    const question = assessmentQuestions[assessmentIndex];
 
-        alert("Corrected graph, history, and question bank saved.");
+    if (!question) return;
 
-    } catch (error) {
-        alert(`Save failed: ${error.message}`);
-    }
-}
+    const total = assessmentQuestions.length;
+    const answered = Object.keys(assessmentAnswers).length;
 
-function initializeControls() {
-    elements.refreshBtn?.addEventListener("click", loadDashboard);
-
-    elements.searchInput?.addEventListener("input", drawGraph);
-
-    elements.edgeFilter?.addEventListener("change", drawGraph);
-
-    elements.zoomIn?.addEventListener("click", () => {
-        zoomLevel = Math.min(zoomLevel + 0.15, 2.5);
-        updateZoom();
-    });
-
-    elements.zoomOut?.addEventListener("click", () => {
-        zoomLevel = Math.max(zoomLevel - 0.15, 0.4);
-        updateZoom();
-    });
-
-    elements.resetZoom?.addEventListener("click", () => {
-        zoomLevel = 1;
-        updateZoom();
-    });
-
-    elements.undoBtn?.addEventListener("click", undoCorrection);
-
-    const saveButton = createElement(
-        "button",
-        "secondary-button",
-        "Save changes"
+    setText(
+        "questionCounter",
+        `Question ${assessmentIndex + 1} of ${total}`
     );
 
-    saveButton.addEventListener("click", saveChanges);
+    setText("answeredCounter", `${answered} answered`);
 
-    document.querySelector(".history-panel .panel-header")
-        ?.appendChild(saveButton);
+    setText(
+        "questionTag",
+        question.relationship
+            ? `${String(question.relationship).toUpperCase()} RELATIONSHIP`
+            : "REPOSITORY QUESTION"
+    );
+
+    setText("questionText", question.question);
+
+    $("quizProgressBar").style.width =
+        `${((assessmentIndex + 1) / total) * 100}%`;
+
+    const optionsContainer = $("answerOptions");
+    optionsContainer.replaceChildren();
+
+    question.options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "answer-option";
+
+        const selected =
+            assessmentAnswers[question.id] === option.id;
+
+        button.classList.toggle("selected", selected);
+
+        const letter = document.createElement("span");
+        letter.className = "option-letter";
+        letter.textContent = String.fromCharCode(65 + index);
+
+        const label = document.createElement("span");
+        label.textContent = option.text;
+
+        button.append(letter, label);
+
+        button.addEventListener("click", () => {
+            if (assessmentSubmitting) return;
+
+            assessmentAnswers[question.id] = option.id;
+            renderAssessmentQuestion();
+        });
+
+        optionsContainer.appendChild(button);
+    });
+
+    $("previousQuestion").disabled = assessmentIndex === 0;
+
+    const last = assessmentIndex === total - 1;
+
+    $("nextQuestion").classList.toggle("hidden", last);
+    $("submitAssessment").classList.toggle("hidden", !last);
+
+    setText(
+        "submitAssessment",
+        assessmentSubmitting ? "Submitting..." : "Submit assessment"
+    );
 }
 
-initializeControls();
-loadDashboard();
+function moveQuestion(direction) {
+    const next = assessmentIndex + direction;
+
+    if (next < 0 || next >= assessmentQuestions.length) return;
+
+    assessmentIndex = next;
+    renderAssessmentQuestion();
+}
+
+async function submitAssessment() {
+    if (assessmentSubmitting) return;
+
+    if (!assessmentQuestions.length) {
+        showToast("Start an assessment first.");
+        return;
+    }
+
+    assessmentSubmitting = true;
+
+    $("submitAssessment").disabled = true;
+    $("previousQuestion").disabled = true;
+
+    try {
+        const answers = assessmentQuestions
+            .filter(question => assessmentAnswers[question.id])
+            .map(question => ({
+                id: question.id,
+                option_id: assessmentAnswers[question.id]
+            }));
+
+        const response = await api(API.mcqSubmit, {
+            method: "POST",
+            body: JSON.stringify({ answers })
+        });
+
+        if (response.status !== "scored" || !response.report) {
+            throw new Error("The backend did not return a scored assessment report.");
+        }
+
+        latestAssessment = response.report;
+
+        renderAssessmentResult(latestAssessment);
+
+        $("assessmentQuiz").classList.add("hidden");
+        $("assessmentResult").classList.remove("hidden");
+
+        renderReport();
+
+        showToast("Assessment submitted and scored successfully.");
+
+    } catch (error) {
+        showToast(error.message);
+
+        assessmentSubmitting = false;
+        $("submitAssessment").disabled = false;
+        $("previousQuestion").disabled = assessmentIndex === 0;
+        renderAssessmentQuestion();
+    }
+}
+
+function renderAssessmentResult(report) {
+    const correct = Number(report.correct || 0);
+    const incorrect = Number(report.incorrect || 0);
+    const unanswered = Number(report.unanswered || 0);
+    const total = Number(report.total || assessmentQuestions.length);
+    const percentage = Number(report.percentage || 0);
+
+    setText(
+        "resultHeading",
+        percentage >= 80
+            ? "Excellent work!"
+            : percentage >= 50
+                ? "Good effort!"
+                : "Keep practising!"
+    );
+
+    setText("resultScore", `${report.score ?? correct}/${total}`);
+    setText("resultCorrect", correct);
+    setText("resultWrong", incorrect + unanswered);
+    setText("resultPercent", `${percentage}%`);
+
+    let message;
+
+    if (percentage >= 80) {
+        message = "You have a good understanding of the repository relationships covered in this assessment.";
+    } else if (percentage >= 50) {
+        message = "You are making progress. Review the explanations and graph evidence below.";
+    } else {
+        message = "Review the explanations and repository evidence, then try another assessment.";
+    }
+
+    if (unanswered > 0) {
+        message += ` You left ${unanswered} question(s) unanswered.`;
+    }
+
+    setText("resultMessage", message);
+
+    const review = $("answerReview");
+    review.replaceChildren();
+
+    const results = Array.isArray(report.results)
+        ? report.results
+        : [];
+
+    if (!results.length) {
+        review.textContent = "No answer review was returned by the backend.";
+        return;
+    }
+
+    results.forEach((result, index) => {
+        const item = document.createElement("div");
+        item.className = "review-item";
+
+        const heading = document.createElement("strong");
+        heading.textContent =
+            `${index + 1}. ${result.question || "Question"}`;
+
+        const status = document.createElement("div");
+
+        status.className = result.is_correct
+            ? "review-correct"
+            : "review-wrong";
+
+        if (result.is_correct) {
+            status.textContent =
+                `Your answer: ${result.selected_answer || "Selected"} · Correct`;
+        } else if (result.selected_answer) {
+            status.textContent =
+                `Your answer: ${result.selected_answer} · Correct answer: ${result.correct_answer || "Unavailable"}`;
+        } else {
+            status.textContent =
+                `Not answered · Correct answer: ${result.correct_answer || "Unavailable"}`;
+        }
+
+        const explanation = document.createElement("p");
+        explanation.textContent =
+            result.explanation || "No explanation was provided.";
+
+        item.append(heading, status, explanation);
+
+        if (result.evidence) {
+            const evidence = document.createElement("p");
+            evidence.className = "assessment-evidence";
+
+            const source = result.evidence.source || "Unknown source";
+            const target = result.evidence.target || "Unknown target";
+            const kind = result.evidence.kind || "relationship";
+
+            evidence.textContent =
+                `Graph evidence: ${source} → ${target} (${kind})`;
+
+            item.appendChild(evidence);
+        }
+
+        review.appendChild(item);
+    });
+}
+
+function resetAssessmentInterface() {
+    $("assessmentResult").classList.add("hidden");
+    $("assessmentQuiz").classList.add("hidden");
+    $("assessmentIntro").classList.remove("hidden");
+
+    $("submitAssessment").disabled = false;
+    $("previousQuestion").disabled = true;
+
+    setText("resultScore", "0/10");
+    setText("resultCorrect", "0");
+    setText("resultWrong", "0");
+    setText("resultPercent", "0%");
+    setText("resultMessage", "Your assessment has been completed.");
+
+    $("answerReview").replaceChildren();
+
+    setText(
+        "reportScore",
+        latestAssessment ? `${latestAssessment.percentage}%` : "Not attempted"
+    );
+
+    setText(
+        "reportAssessmentText",
+        latestAssessment
+            ? `${latestAssessment.correct} correct out of ${latestAssessment.total} questions.`
+            : "Complete an assessment to see your score here."
+    );
+}
+
+function resetAssessment() {
+    assessmentQuestions = [];
+    assessmentAnswers = {};
+    assessmentIndex = 0;
+    latestAssessment = null;
+    assessmentSubmitting = false;
+
+    resetAssessmentInterface();
+
+    showToast("Assessment reset. Start again when ready.");
+}
+
+$("startAssessment").addEventListener("click", startAssessment);
+
+$("previousQuestion").addEventListener("click", () => {
+    moveQuestion(-1);
+});
+
+$("nextQuestion").addEventListener("click", () => {
+    moveQuestion(1);
+});
+
+$("submitAssessment").addEventListener("click", submitAssessment);
+$("retakeAssessment").addEventListener("click", resetAssessment);
+
+/* =========================================
+   CORRECTIONS
+========================================= */
+
+function populateCorrectionSelectors() {
+    const nodes = graphData?.nodes || [];
+
+    const source = $("correctionSource");
+    const target = $("correctionTarget");
+
+    source.replaceChildren();
+    target.replaceChildren();
+
+    nodes.forEach(node => {
+        const label =
+            `${getNodeName(node)} · ${node.file_path || "Unknown file"}`;
+
+        [source, target].forEach(select => {
+            const option = document.createElement("option");
+            option.value = node.id;
+            option.textContent = label;
+            select.appendChild(option);
+        });
+    });
+
+    const edgeSelect = $("removeEdgeSelect");
+    edgeSelect.replaceChildren();
+
+    (graphData?.edges || []).forEach(edge => {
+        const option = document.createElement("option");
+        option.value = edge.id;
+        option.textContent =
+            `${edge.kind}: ${edge.source} → ${edge.target}`;
+
+        edgeSelect.appendChild(option);
+    });
+}
+
+async function loadCorrectionData() {
+    if (!graphData) return;
+
+    populateCorrectionSelectors();
+
+    try {
+        const data = await api(API.history);
+        renderCorrectionHistory(data.history || []);
+    } catch (error) {
+        $("correctionHistory").textContent =
+            `Could not load correction history: ${error.message}`;
+    }
+}
+
+function renderCorrectionHistory(history) {
+    const container = $("correctionHistory");
+    container.replaceChildren();
+
+    if (!history.length) {
+        container.textContent = "No corrections have been recorded.";
+        container.classList.add("empty-state");
+        return;
+    }
+
+    container.classList.remove("empty-state");
+
+    history.slice().reverse().forEach(entry => {
+        const item = document.createElement("div");
+        item.className = "history-item";
+
+        const heading = document.createElement("strong");
+        heading.textContent =
+            entry.action || entry.operation || "Correction";
+
+        const detail = document.createElement("div");
+        detail.textContent =
+            entry.reason || entry.description || "No reason provided.";
+
+        item.append(heading, detail);
+        container.appendChild(item);
+    });
+}
+
+function showCorrectionMessage(message, success = true) {
+    const element = $("correctionMessage");
+
+    element.textContent = message;
+    element.className =
+        `alert ${success ? "alert-success" : "alert-error"}`;
+
+    element.classList.remove("hidden");
+}
+
+$("addCorrectionForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const source = $("correctionSource").value;
+    const target = $("correctionTarget").value;
+
+    if (!source || !target || source === target) {
+        showCorrectionMessage(
+            "Choose two different code elements.",
+            false
+        );
+        return;
+    }
+
+    try {
+        await api(API.corrections, {
+            method: "POST",
+            body: JSON.stringify({
+                action: "add",
+                source,
+                target,
+                kind: $("correctionKind").value,
+                confidence_tier: "C",
+                reason: $("correctionReason").value.trim()
+            })
+        });
+
+        $("correctionReason").value = "";
+
+        await loadDashboardData();
+        await loadCorrectionData();
+
+        showCorrectionMessage("Relationship added successfully.");
+
+    } catch (error) {
+        showCorrectionMessage(error.message, false);
+    }
+});
+
+$("removeCorrectionForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const edgeId = $("removeEdgeSelect").value;
+
+    if (!edgeId) {
+        showCorrectionMessage(
+            "Choose a relationship to remove.",
+            false
+        );
+        return;
+    }
+
+    try {
+        await api(API.corrections, {
+            method: "POST",
+            body: JSON.stringify({
+                action: "remove",
+                edge_id: edgeId,
+                reason: $("removeReason").value.trim()
+            })
+        });
+
+        $("removeReason").value = "";
+
+        await loadDashboardData();
+        await loadCorrectionData();
+
+        showCorrectionMessage("Relationship removed successfully.");
+
+    } catch (error) {
+        showCorrectionMessage(error.message, false);
+    }
+});
+
+$("undoCorrection").addEventListener("click", async () => {
+    try {
+        await api(API.undo, {
+            method: "POST",
+            body: JSON.stringify({})
+        });
+
+        await loadDashboardData();
+        await loadCorrectionData();
+
+        showCorrectionMessage("Last correction undone.");
+
+    } catch (error) {
+        showCorrectionMessage(error.message, false);
+    }
+});
+
+/* =========================================
+   REPORTS
+========================================= */
+
+function renderReport() {
+    const nodes = graphData?.nodes || [];
+    const edges = graphData?.edges || [];
+
+    const files = new Set(
+        nodes.map(node => node.file_path).filter(Boolean)
+    );
+
+    const languages = getLanguageCounts();
+
+    setText(
+        "reportRepository",
+        activeRepository?.full_name || "Not loaded"
+    );
+
+    setText("reportNodes", formatNumber(nodes.length));
+    setText("reportEdges", formatNumber(edges.length));
+
+    setText(
+        "reportFiles",
+        formatNumber(activeRepository?.supported_file_count ?? files.size)
+    );
+
+    setText("reportLanguages", Object.keys(languages).length);
+
+    if (latestAssessment) {
+        setText(
+            "reportScore",
+            `${latestAssessment.percentage}%`
+        );
+
+        setText(
+            "reportAssessmentText",
+            `${latestAssessment.correct} correct, ${latestAssessment.incorrect} incorrect and ${latestAssessment.unanswered} unanswered out of ${latestAssessment.total} questions.`
+        );
+    } else {
+        setText("reportScore", "Not attempted");
+
+        setText(
+            "reportAssessmentText",
+            "Complete an assessment to see your score here."
+        );
+    }
+}
+
+/* =========================================
+   INITIALIZATION
+========================================= */
+
+async function initialize() {
+    const online = await checkBackend();
+
+    if (!online) {
+        showToast("Start the RepoAtlas backend to load repository data.");
+        return;
+    }
+
+    try {
+        const active = await api(API.active);
+
+        if (active.loaded) {
+            await loadDashboardData();
+            showToast("Previous repository analysis loaded.");
+        }
+
+    } catch (error) {
+        console.error("Initialization:", error);
+    }
+}
+
+initialize();
