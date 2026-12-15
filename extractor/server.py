@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -30,7 +31,6 @@ from extractor.repository_manager import (
 )
 from extractor.universal_parser import UniversalGraphExtractor
 
-
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GRAPH_PATH = ROOT / "output" / "graph.json"
 DEFAULT_QUESTIONS_PATH = ROOT / "questions" / "final_question_bank.json"
@@ -43,7 +43,15 @@ app = FastAPI(
     description="Repository comprehension and graph correction system",
     version="1.5.0",
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://repo-atlas-omega.vercel.app",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # One analysis at a time is sufficient for this university-level application.

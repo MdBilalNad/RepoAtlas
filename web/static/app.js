@@ -65,7 +65,7 @@ function escapeHTML(value) {
 }
 
 async function api(url, options = {}) {
-    const response = await fetch(url, {
+    const response = await fetch(new URL(url, "https://repoatlas-production-59e93e9c.up.railway.app"), {
         ...options,
         headers: {
             ...(options.body ? {
