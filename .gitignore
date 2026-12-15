@@ -1,14 +1,30 @@
 
+# Python environments
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
 
+# Generated repository workspaces
+workspace/
+
+# Generated graph and analysis output
+output/*
+!output/.gitkeep
+
 # Generated evaluation reports
 output/evaluation*.json
-# Generated comparison reports
 output/human_comparison.json
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

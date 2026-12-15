@@ -1,0 +1,166 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepoAtlas | Repository Intelligence</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-mark">R</div>
+        <div>
+            <h1>RepoAtlas</h1>
+            <p>Repository Intelligence System</p>
+        </div>
+    </div>
+
+    <div class="header-right">
+        <span class="status-dot"></span>
+        <span>Backend Connected</span>
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <div>
+            <p class="eyebrow">REPOSITORY INTELLIGENCE</p>
+            <h2>Explore your codebase.</h2>
+            <p class="subtitle">
+                Inspect dependencies, understand relationships,
+                and correct your repository graph.
+            </p>
+        </div>
+        <button id="refreshBtn" class="secondary-button">
+            Refresh
+        </button>
+    </section>
+
+    <section class="stats">
+        <article class="stat-card">
+            <p>Total Nodes</p>
+            <h3 id="nodeCount">--</h3>
+        </article>
+
+        <article class="stat-card">
+            <p>Total Relationships</p>
+            <h3 id="edgeCount">--</h3>
+        </article>
+
+        <article class="stat-card">
+            <p>Questions</p>
+            <h3 id="questionCount">--</h3>
+        </article>
+
+        <article class="stat-card">
+            <p>Corrections</p>
+            <h3 id="correctionCount">0</h3>
+        </article>
+    </section>
+
+    <section class="workspace">
+
+        <div class="graph-section panel">
+
+            <div class="panel-header">
+                <div>
+                    <h3>Dependency Graph</h3>
+                    <p>Interactive repository structure</p>
+                </div>
+                <span class="tag">LIVE GRAPH</span>
+            </div>
+
+            <div class="graph-toolbar">
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="Search modules or functions..."
+                >
+
+                <select id="edgeFilter">
+                    <option value="all">All relationships</option>
+                    <option value="call">Function calls</option>
+                    <option value="import">Imports</option>
+                    <option value="contains">Contains</option>
+                </select>
+
+                <button id="zoomIn" class="small-button">+</button>
+                <button id="zoomOut" class="small-button">−</button>
+                <button id="resetZoom" class="small-button">Reset</button>
+            </div>
+
+            <div class="legend">
+                <span><i class="legend-dot module-dot"></i> Module</span>
+                <span><i class="legend-dot function-dot"></i> Function</span>
+                <span><i class="legend-line call-line"></i> Call</span>
+                <span><i class="legend-line import-line"></i> Import</span>
+                <span><i class="legend-line contains-line"></i> Contains</span>
+            </div>
+
+            <div id="graphViewport">
+                <svg id="graphSvg" xmlns="http://www.w3.org/2000/svg">
+                    <g id="graphContent"></g>
+                </svg>
+                <div id="graphMessage">Loading repository graph...</div>
+            </div>
+        </div>
+
+        <aside class="details-section panel">
+            <div class="panel-header">
+                <div>
+                    <h3>Inspector</h3>
+                    <p>Selected graph element</p>
+                </div>
+            </div>
+
+            <div id="detailsContent" class="details-content">
+                <div class="empty-state">
+                    <div class="empty-icon">⌕</div>
+                    <h4>Nothing selected</h4>
+                    <p>Select a node or relationship to inspect its details.</p>
+                </div>
+            </div>
+        </aside>
+
+    </section>
+
+    <section class="panel questions-panel">
+        <div class="panel-header">
+            <div>
+                <h3>Question Bank</h3>
+                <p>Repository comprehension assessment</p>
+            </div>
+            <span class="tag">GENERATED</span>
+        </div>
+        <div id="questionList">Loading questions...</div>
+    </section>
+
+    <section class="panel history-panel">
+        <div class="panel-header">
+            <div>
+                <h3>Correction History</h3>
+                <p>Developer graph modifications</p>
+            </div>
+            <button id="undoBtn" class="secondary-button">
+                Undo Last
+            </button>
+        </div>
+
+        <div id="historyList">
+            No corrections yet.
+        </div>
+    </section>
+
+    <footer>
+        RepoAtlas · Deterministic Repository Comprehension System
+    </footer>
+
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
